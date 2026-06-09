@@ -111,8 +111,14 @@ function applySimpleModeClass(){
     var on = localStorage.getItem('simpleMode')==='1';
     if(on) document.documentElement.classList.add('simple-mode');
     else document.documentElement.classList.remove('simple-mode');
-    var t=document.getElementById('simpleModeToggle');
-    if(t) t.checked = on;
+    // Schalter setzen, sobald das DOM fertig geparst ist. Direkt nach document.write()
+    // existiert das Element evtl. noch nicht -> verzoegert + mehrfach versuchen.
+    var tries=0;
+    (function setToggle(){
+      var t=document.getElementById('simpleModeToggle');
+      if(t){ t.checked=on; return; }
+      if(tries++<10) setTimeout(setToggle,30);
+    })();
   }catch(e){}
 }
 document.addEventListener('click',function(e){
