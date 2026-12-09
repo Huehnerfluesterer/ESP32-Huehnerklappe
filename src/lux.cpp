@@ -23,6 +23,7 @@ static TaskHandle_t      luxTaskHandle    = NULL;
 // Forward-Deklarationen (Definitionen weiter unten)
 static bool  simLuxActive  = false;
 static float simLuxValue   = 0.0f;
+void vemlResetReinitCounters();   // Reset der Reinit-Backoff-Counter (Def. weiter unten)
 
 // ==================================================
 // GLOBALE VARIABLEN (dieses Moduls)
@@ -66,6 +67,13 @@ static unsigned long lastVemlReinit  = 0;
 // NEU: Notfall-Restart-Tracking
 static unsigned long vemlHardErrorSince = 0;
 
+// NEU: Getrennte Reinit-Backoff-Counter (Datei-Ebene, damit sie bei echtem
+// Erfolg in checkLuxHealth zurückgesetzt werden können):
+//   beginFailCount = "Chip antwortet nicht" → langes Backoff
+//   stuckCount     = "Chip da, Werte schlecht" → gedeckeltes kurzes Backoff
+static uint32_t beginFailCount = 0;
+static uint32_t stuckCount     = 0;
+
 // NEU: Stuck-Value-Detektion (Sensor antwortet, liefert aber konstant denselben Wert)
 static float         stuckLastValue = NAN;
 static unsigned long stuckSince     = 0;
@@ -92,7 +100,7 @@ static uint8_t luxMedianIdx      = 0;
 const unsigned long VEML_REINIT_COOLDOWN      = 15000UL;
 const unsigned long VEML_HARD_TIMEOUT         = 60000UL;
 const unsigned long LUX_FALLBACK_AFTER_MS     = 5UL * 60UL * 1000UL;
-const unsigned long VEML_EMERGENCY_RESTART_MS = 2UL * 60UL * 60UL * 1000UL; // 2h durchgehender Hard-Error → Reboot
+const unsigned long VEML_STUCK_REBOOT_MS      = 15UL * 60UL * 1000UL;       // 15min durchgehender Ausfall → kontrollierter Neustart
 const unsigned long VEML_STUCK_TIMEOUT_MS     = 30UL * 60UL * 1000UL;       // 30min identischer Wert → Stuck
 
 // ==================================================
@@ -296,7 +304,7 @@ void checkLuxHealth(unsigned long nowMs, float rawLux, bool luxValid)
         vemlHardError   = false;
         vemlHardErrorSince = 0;     // NEU: Notfall-Timer zurücksetzen
         vemlLastLux     = nowMs;
-        vemlReinitFailCount = 0;    // Echter Erfolg → Backoff zurücksetzen
+        vemlResetReinitCounters();  // Echter Erfolg → ALLE Reinit-Backoff-Counter zurück (begin/stuck)
 
         // NEU: Telegram-Meldung "wieder OK", wenn vorher ein Fehler aktiv war
         if (wasError) {
@@ -333,17 +341,24 @@ void checkLuxHealth(unsigned long nowMs, float rawLux, bool luxValid)
         reinitVEML7700();
 
     // -----------------------------------------------------------
-    // NOTFALL-RESTART
-    // Wenn der Sensor seit >2h durchgehend tot ist und sich keine
-    // Selbstheilung einstellt, ESP komplett neu starten – statt bis
-    // 03:00 Uhr zu warten (siehe logic.cpp). Reset des Timers passiert
-    // automatisch oben im else-Zweig sobald ein gültiger Wert kommt.
+    // KONTROLLIERTER NEUSTART BEI DAUER-AUSFALL
+    // Wenn der Sensor seit > VEML_STUCK_REBOOT_MS (15 min) durchgehend keinen
+    // gültigen Wert liefert, hilft erfahrungsgemäß nur ein echter Neustart –
+    // der Reinit allein holt die I2C-Peripherie aus dem verklemmten Zustand
+    // nicht heraus. Der frühe Reboot verhindert außerdem, dass der Dauer-Reinit
+    // über Stunden Heap leckt (Wire.begin()/veml.begin() im Zyklus), bis der
+    // Heap-Schutz greift.
+    //
+    // WICHTIG: NICHT mehr an vemlHardError gekoppelt! Dieses Flag wird nach
+    // jedem erfolgreichen Reinit kurz auf false gesetzt – dadurch löste der
+    // alte 2h-Reboot in der Praxis oft gar nicht aus. vemlHardErrorSince hält
+    // dagegen zuverlässig den Startzeitpunkt (Reset nur bei echtem gültigen Wert).
     // -----------------------------------------------------------
-    if (vemlHardError && vemlHardErrorSince > 0 &&
-        nowMs - vemlHardErrorSince > VEML_EMERGENCY_RESTART_MS)
+    if (vemlHardErrorSince > 0 &&
+        nowMs - vemlHardErrorSince > VEML_STUCK_REBOOT_MS)
     {
-        addLog("🔄 Notfall-Neustart – VEML7700 seit 2h tot");
-        telegramSend("🔄 Notfall-Neustart\nVEML7700 reagiert seit 2 Stunden nicht – Reboot in 5s.");
+        addLog("🔄 Neustart – VEML7700 seit " + String(VEML_STUCK_REBOOT_MS / 60000UL) + " min im Dauer-Ausfall");
+        telegramSend("🔄 Neustart: VEML7700 erholt sich nicht – Reboot in 5s.");
         loggerUpdate();             // Logs sofort sichern vor Restart
         lastRestartSource = RESTART_VEML;
         delay(5000);
@@ -390,12 +405,34 @@ void i2cBusRecover()
 // ==================================================
 void reinitVEML7700()
 {
-    // Exponentielles Backoff: 15s → 30s → 1min → 5min → 15min → 60min
-    // Verhindert Logspam und unnötige I2C-Aktivität bei dauerhaft defektem Sensor
-    static const unsigned long backoff[] = {15000UL, 30000UL, 60000UL, 300000UL, 900000UL, 3600000UL};
-    static const int backoffSize = sizeof(backoff) / sizeof(backoff[0]);
-    int idx = (vemlReinitFailCount < (uint32_t)backoffSize) ? vemlReinitFailCount : backoffSize - 1;
-    unsigned long currentCooldown = backoff[idx];
+    // Zwei getrennte Backoff-Stufen, je nach Fehlerart:
+    //
+    //  A) begin() schlägt fehl → Chip antwortet GAR NICHT auf I2C.
+    //     Echter Hardware-Ausfall (Sensor ab, tot, Verkabelung) → langes
+    //     exponentielles Backoff ist sinnvoll (kein Logspam, kein Dauer-I2C).
+    //
+    //  B) begin() klappt, aber die Lesewerte bleiben Müll (NaN/OOR/stuck).
+    //     Der Chip IST erreichbar, hängt nur in einem gestörten Zustand
+    //     (z.B. nach EMV-Spitze durch Motor 2). Hier MUSS hartnäckig weiter
+    //     versucht werden – sonst eskaliert das Backoff auf 15-60min und der
+    //     Sensor bleibt stundenlang tot bis zum 2h-Notfall-Reboot.
+    //     → Deshalb für diesen Fall ein eigener, gedeckelter Backoff (max 30s).
+    static const unsigned long backoffFail[]  = {15000UL, 30000UL, 60000UL, 300000UL, 900000UL, 3600000UL};
+    static const unsigned long backoffStuck[] = {15000UL, 30000UL};   // gedeckelt: begin OK aber Werte schlecht
+    static const int backoffFailSize  = sizeof(backoffFail)  / sizeof(backoffFail[0]);
+    static const int backoffStuckSize = sizeof(backoffStuck) / sizeof(backoffStuck[0]);
+
+    // Welches Backoff gilt? Wenn der Chip beim letzten Mal erreichbar war
+    // (hasVEML wurde true gesetzt), nutzen wir das gedeckelte Stuck-Backoff.
+    bool useStuckBackoff = (beginFailCount == 0);
+    unsigned long currentCooldown;
+    if (useStuckBackoff) {
+        int i = (stuckCount < (uint32_t)backoffStuckSize) ? stuckCount : backoffStuckSize - 1;
+        currentCooldown = backoffStuck[i];
+    } else {
+        int i = (beginFailCount < (uint32_t)backoffFailSize) ? beginFailCount : backoffFailSize - 1;
+        currentCooldown = backoffFail[i];
+    }
 
     if (millis() - lastVemlReinit < currentCooldown) return;
     lastVemlReinit = millis();
@@ -403,8 +440,6 @@ void reinitVEML7700()
     // I²C-Mutex nehmen: i2cBusRecover() reißt den Bus per Wire.end() +
     // Bit-Banging nieder. Läuft das gleichzeitig mit getLux() auf Core 0,
     // verklemmt die I2C-Peripherie → 120s-Hang → Task-WDT-Reboot.
-    // Bekommen wir den Bus nicht (z.B. getLux hält ihn gerade), überspringen
-    // wir diesen Versuch – der Backoff sorgt für den nächsten.
     if (!i2cTake(1000)) {
         Serial.println("⚠️ VEML Reinit: I2C-Bus belegt – überspringe");
         return;
@@ -431,13 +466,14 @@ void reinitVEML7700()
         stuckLastValue = NAN;
         stuckSince     = 0;
 
-        // WICHTIG: vemlReinitFailCount NICHT hier auf 0 setzen!
-        // veml.begin() Erfolg bedeutet nur dass der Chip auf I2C antwortet,
-        // nicht dass das eigentliche Lesen klappt. Bei dauerhaft kaputtem
-        // Sensor wäre das eine Endlosschleife alle 15s.
-        // → Counter wird in checkLuxHealth zurückgesetzt, sobald ein
-        //   wirklich gültiger Lese-Wert kommt.
-        vemlReinitFailCount++;
+        // begin() hat geklappt → Chip ist erreichbar. beginFailCount löschen,
+        // damit wir im gedeckelten Stuck-Backoff bleiben falls die Werte noch
+        // schlecht sind. stuckCount hochzählen (begrenzt das Stuck-Backoff auf 30s).
+        // Beide Counter werden in checkLuxHealth final auf 0 gesetzt, sobald ein
+        // WIRKLICH gültiger Lesewert ankommt (vemlReinitFailCount-Reset dort).
+        beginFailCount = 0;
+        stuckCount++;
+        vemlReinitFailCount++;   // bestehende Variable beibehalten (Statistik/Kompat.)
 
         Serial.println("✅ VEML reinitialisiert");
         // Log-Throttle: maximal alle 5 Minuten ins Web-Log schreiben
@@ -452,16 +488,26 @@ void reinitVEML7700()
     else
     {
         hasVEML = false;
+        beginFailCount++;        // echter Nicht-erreichbar-Fehler → langes Backoff
         vemlReinitFailCount++;
-        Serial.printf("❌ VEML Reinit fehlgeschlagen (Versuch %u, nächster in %lus)\n",
-                      vemlReinitFailCount, backoff[idx < backoffSize - 1 ? idx + 1 : idx] / 1000);
+        Serial.printf("❌ VEML Reinit fehlgeschlagen (Versuch %u)\n", beginFailCount);
         // Nur bei bestimmten Fail-Counts loggen, nicht jedes Mal
-        if (vemlReinitFailCount == 1 || vemlReinitFailCount == 5 || vemlReinitFailCount == 20)
-            addLog("⚠️ VEML7700 nicht erreichbar (Versuch " + String(vemlReinitFailCount) + ")");
+        if (beginFailCount == 1 || beginFailCount == 5 || beginFailCount == 20)
+            addLog("⚠️ VEML7700 nicht erreichbar (Versuch " + String(beginFailCount) + ")");
     }
 
     // I²C-Bus freigeben – beide Zweige (Erfolg/Fehler) laufen hier zusammen.
     i2cGive();
+}
+
+// Wird von checkLuxHealth aufgerufen sobald ein wirklich gültiger Lux-Wert
+// kommt → setzt ALLE Reinit-Backoff-Counter komplett zurück, damit nach einer
+// überstandenen Störung wieder bei 15s begonnen wird.
+void vemlResetReinitCounters()
+{
+    vemlReinitFailCount = 0;
+    beginFailCount      = 0;
+    stuckCount          = 0;
 }
 
 // ==================================================
@@ -515,10 +561,14 @@ static void luxTaskFunction(void *param)
     Serial.println("✅ Lux-Task gestartet auf Core 0");
     for (;;) {
         if (hasVEML) {
-            // I²C-Mutex nehmen: stellt sicher dass kein gleichzeitiger
-            // Bus-Teardown im Reinit (Loop/Core 1) in dieses getLux() grätscht.
-            // Dieser Task ist NICHT vom Task-WDT überwacht – ein langes Warten
-            // oder Blockieren hier kann den ESP nicht neu starten.
+            // I²C-Mutex nehmen: stellt sicher dass getLux() (Core 0) NIE
+            // gleichzeitig mit i2cBusRecover()/veml.begin() im Reinit (Core 1)
+            // auf den Bus zugreift. Ohne diesen Schutz können sich beide Zugriffe
+            // überlagern und die I2C-Peripherie in einen verklemmten Zustand
+            // bringen, aus dem nur ein kompletter Neustart heraushilft
+            // (= genau das beobachtete "Dauer-Ausfall, nur Reboot heilt").
+            // Dieser Task ist NICHT vom Task-WDT überwacht – langes Warten hier
+            // kann den ESP nicht neu starten.
             float val = NAN;
             if (i2cTake(3000)) {
                 val = getLux();   // kann blockieren – egal, nur dieser Task hängt

@@ -1,7 +1,7 @@
 // ==========================
 // FIRMWARE VERSION
 // ==========================
-const char *FW_VERSION = "5.0.2";
+const char *FW_VERSION = "5.1.3";
 
 // ==========================
 // INCLUDES
@@ -35,6 +35,7 @@ const char *FW_VERSION = "5.0.2";
 #include "door.h"
 #include "logic.h"
 #include "mqtt.h"
+#include "climate.h"
 #include "telegram.h"
 #include "wlan.h"
 #include "bme.h"
@@ -76,6 +77,7 @@ void setup()
     // ===== EEPROM (muss zuerst) =====
     loggerInit();   // LittleFS mounten + alte Logs laden (vor storageInit!)
     storageInit();
+    climateInit();
 
     // ===== EINSTELLUNGEN LADEN =====
     loadMqttSettings();
@@ -225,6 +227,10 @@ void setup()
     server.on("/settings",      handleSettings);
     server.on("/save-open",  HTTP_POST, handleSaveOpen);
     server.on("/save-close", HTTP_POST, handleSaveClose);
+    server.on("/climate", HTTP_GET, handleClimate);
+    server.on("/save-climate", HTTP_POST, handleSaveClimate);
+    server.on("/climate-scan", HTTP_POST, [](){climateScanStart();sendPlain("OK");});
+    server.on("/climate-scan", HTTP_GET, [](){JsonDocument d;climateDiscovery(d);String out;serializeJson(d,out);sendJSON(out);});
     server.on("/advanced",   HTTP_GET,  handleAdvanced);
     server.on("/espnow",     HTTP_GET,  handleEspNow);
     server.on("/rgb",        HTTP_GET,  handleRgb);
@@ -484,6 +490,21 @@ server.on("/save-stalllight", HTTP_POST, []() {
 
     server.on("/door", []() {
         if (otaInProgress || ioSafeState) { server.client().setNoDelay(true); server.sendHeader("Connection","close"); server.send(503, "text/plain", "OTA aktiv"); return; }
+        // Optionaler expliziter WebUI-Befehl. Ohne action bleibt der bisherige Toggle erhalten.
+        if (server.hasArg("action")) {
+            const String action = server.arg("action");
+            if (action != "open" && action != "close" && action != "stop") {
+                sendPlain("Unbekannte Aktion", 400); return;
+            }
+            if ((action == "stop" && motorState == MOTOR_STOPPED) ||
+                (action == "open" && motorState == MOTOR_STOPPED && doorOpen) ||
+                (action == "close" && motorState == MOTOR_STOPPED && !doorOpen)) {
+                sendPlain("Keine Aktion erforderlich", 200); return;
+            }
+            if (action != "stop" && motorState != MOTOR_STOPPED) {
+                sendPlain("Motor laeuft bereits", 409); return;
+            }
+        }
         if (motorState != MOTOR_STOPPED) {
             motorStop(); motorState = MOTOR_STOPPED; motorReason = "Stop/Manuell";
             doorPhase = doorOpen ? PHASE_OPEN : PHASE_IDLE;
@@ -635,7 +656,7 @@ server.on("/save-stalllight", HTTP_POST, []() {
         doc["lux"]            = (hasVEML && !vemlHardError) ? lux : -1;
         doc["bhOk"]           = (hasVEML && !vemlHardError);
         doc["rtcOk"]          = rtcOk ? 1 : 0;
-        doc["rtcStatus"]      = rtcOk ? "OK" : "Nicht gefunden / nicht initialisiert";
+        doc["rtcStatus"]      = rtcOk ? "OK" : "RTC nicht gefunden";
         doc["bmeOk"]          = bmeOk;
         doc["bmeTemp"]        = bmeOk ? String(bmeTemp,     1) : "n/a";
         doc["bmeHumidity"]    = bmeOk ? String(bmeHumidity, 1) : "n/a";
@@ -689,15 +710,15 @@ server.on("/save-stalllight", HTTP_POST, []() {
     server.on("/manifest.json", HTTP_GET, []() {
         server.sendHeader("Cache-Control", "public, max-age=86400");
         server.client().setNoDelay(true); server.sendHeader("Connection","close"); server.send(200, "application/json; charset=utf-8", R"JSON({
-  "name": "H\u00FChnerklappe",
-  "short_name": "Klappe",
+  "name": "CoopTronic",
+  "short_name": "CoopTronic",
   "description": "Automatische H\u00FChnerklappe Steuerung",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0f172a",
-  "theme_color": "#1e293b",
+  "background_color": "#eee9df",
+  "theme_color": "#626e43",
   "icons": [
     {"src": "/icon192", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
     {"src": "/icon512", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}

@@ -7,3 +7,5 @@ src/config.h
 .vscode
 Archiv/
 .gitignore
+# Lokale Sicherungen
+*.zip

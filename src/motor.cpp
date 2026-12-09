@@ -132,6 +132,14 @@ void startMotorOpen(unsigned long durationMs)
         addLog("⚠️ Klappe1: Öffnung blockiert – Klappe 2 Motor läuft");
         return;
     }
+    // doorOpen wird VORAB auf true gesetzt und gespeichert, analog zu startMotorClose().
+    // Bei einem Watchdog-Reset während des Öffnens (z.B. durch VEML-I2C-Hänger) bleibt
+    // der gespeicherte Zustand "offen". Die Automatik startet nach dem Boot keinen
+    // erneuten Öffnungsvorgang von einer bereits (halb-)offenen Position und verhindert
+    // so das unkontrollierte Überfahren des oberen Anschlags.
+    doorOpen  = true;
+    doorPhase = PHASE_OPENING;
+    saveDoorState();
     motorOpen();
     motorState        = MOTOR_OPENING;
     motorUntil        = millis() + durationMs;
@@ -486,6 +494,10 @@ void startMotor2Open(unsigned long durationMs)
         addLog("⚠️ Klappe2: Öffnung blockiert – Klappe 1 Motor läuft");
         return;
     }
+    // Zustand vorab als "offen" speichern – identische Logik wie startMotorOpen().
+    door2Open  = true;
+    door2Phase = PHASE_OPENING;
+    saveDoor2State();
     motor2Open();
     motor2State       = MOTOR_OPENING;
     motor2Until       = millis() + durationMs;

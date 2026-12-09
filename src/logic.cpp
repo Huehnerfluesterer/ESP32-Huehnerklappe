@@ -62,13 +62,40 @@ void runAutomatik(const DateTime &now, int nowMin, unsigned long nowMs,
             automatikErlaubt, luxValid, luxReady, lightAutomationAvailable, lux, closeLightThreshold, doorOpen, actionLock);
     }
 
+    // ===== VOR-SCHLIESSEN-FLAG FREIGEBEN NACH ABLAUF =====
+    // preLightCloseDone verhindert Mehrfach-Auslösung des Vor-Schließen-Lichts,
+    // wird aber sonst nur beim ÖFFNEN zurückgesetzt. Sprang die Prognose z.B.
+    // morgens fälschlich an (wechselndes Licht bei Sonnenaufgang) und lief der
+    // Licht-Timer dann ab, blieb das Flag den ganzen Tag gesetzt → abends beim
+    // echten Schließen kam kein Vorlicht mehr. Hier erkennen wir den Übergang
+    // "Vor-Schließen-Licht war an → ist jetzt aus" (Klappe noch offen) und geben
+    // den Trigger wieder frei.
+    static bool prevPreCloseLightOn = false;
+    bool preCloseLightOn = (lightState == LIGHT_PRE_CLOSE);
+    if (prevPreCloseLightOn && !preCloseLightOn && doorOpen && preLightCloseDone) {
+        preLightCloseDone = false;
+    }
+    prevPreCloseLightOn = preCloseLightOn;
+
     // ===== CATCH-UP nach Reboot: verpasste Aktion nachholen =====
+    // FIX: catchUpDone wird NICHT mehr sofort gesetzt. Solange der Sensor nach
+    // dem Reboot noch nicht bereit ist (luxValid==false, z.B. während Reinit/
+    // Warmup), bleibt der Catch-up "scharf" und prüft in jedem Loop erneut, bis
+    // er entweder eine Aktion ausgelöst hat ODER ein gültiger Lux-Wert vorlag.
+    // Verhindert dass ein Abend-Reboot mit kurz nicht bereitem Sensor das
+    // Nachhol-Schließen für immer überspringt.
     static bool catchUpDone = false;
     if (!catchUpDone && nowMs > 30000UL && nowMs < 600000UL)
     {
-        catchUpDone = true;
         const bool inOpenWindowCatchUp  = (now.hour() >= OPEN_WINDOW_START_H  && now.hour() <= OPEN_WINDOW_END_H);
         const bool inCloseWindowCatchUp = (now.hour() >= CLOSE_WINDOW_START_H && now.hour() <= CLOSE_WINDOW_END_H);
+
+        // Im Lichtmodus zählt der Catch-up erst als "erledigt", wenn der Sensor
+        // einen gültigen Wert geliefert hat. Bis dahin weiter versuchen.
+        bool lightModeNeedsSensor = (openMode == "light" || closeMode == "light");
+        if (!lightModeNeedsSensor || luxValid) {
+            catchUpDone = true;
+        }
 
         // Verpasste Öffnung nachholen (Zeitmodus)
         if (!doorOpen && openMode == "time" && automatikErlaubt)
@@ -367,8 +394,13 @@ void runAutomatik(const DateTime &now, int nowMin, unsigned long nowMs,
     }
 
     // ===== SCHLIESS-PROGNOSE =====
+    // Zeit-Riegel (inCloseWindow, ab 15:00): Vor 15 Uhr wird ohnehin nicht per
+    // Licht geschlossen (das reguläre Schließen prüft inCloseWindow), also darf
+    // auch das Vor-Schließen-Licht dann nicht per Prognose starten. Ohne diesen
+    // Riegel triggerte der schwankende Lux-Trend am Morgen (Sonnenaufgang,
+    // Wolken) die Prognose fälschlich → Vorlicht ging morgens grundlos an.
     bool forecastNow =
-        doorOpen && !manualLightActive &&
+        inCloseWindow && doorOpen && !manualLightActive &&
         lux > closeLightThreshold &&
         lux < closeLightThreshold + CLOSE_FORECAST_MAX_DISTANCE_LX &&
         luxRateFiltered < -MIN_NEG_LUX_RATE;
@@ -392,6 +424,21 @@ void runAutomatik(const DateTime &now, int nowMin, unsigned long nowMs,
         }
     }
 
+    // ===== GARANTIERTER VORLICHT-START (Lux-Schwelle) =====
+    // Sicherheitsnetz zur Prognose: Am Ende der Dämmerung flacht die Lux-Rate ab
+    // und kann unter MIN_NEG_LUX_RATE fallen – dann greift die Trend-Prognose
+    // nicht mehr. Damit das Vorlicht trotzdem sicher kommt, wird es spätestens
+    // gestartet sobald es wirklich dämmrig ist (lux <= Schwelle + PRECLOSE_START_LX).
+    if (inCloseWindow && doorOpen && luxValid && !manualLightActive && !preLightCloseDone &&
+        lux <= closeLightThreshold + PRECLOSE_START_LX)
+    {
+        lightState = LIGHT_PRE_CLOSE;
+        startLightForMinutesReset(lampPreClose);
+        addLogWithLux("Locklicht vor Schließen gestartet (Dämmerung)", lux);
+        preCloseStartedAt = nowMs;
+        preLightCloseDone = true;
+    }
+
     if (scheduledCloseAt != 0 && nowMs >= scheduledCloseAt && !preLightCloseDone)
     {
         if (!manualLightActive)
@@ -411,10 +458,19 @@ void runAutomatik(const DateTime &now, int nowMin, unsigned long nowMs,
     {
         const bool safetyTimeout = (nowMs - preCloseStartedAt) >= PRECLOSE_MAX_HOLD_MS;
 
+        // Dunkelheits-Gate: Solange es noch dämmrig/dunkel ist (lux nahe oder
+        // unter der Schließschwelle), steht das Schließen bevor → das Vor-Locklicht
+        // MUSS weiterlaufen, auch wenn der 3h-Safety-Timeout bereits erreicht ist.
+        // So geht im langen Sommerabend das Licht nicht 2h vor dem echten Schließen
+        // aus. Der Timeout wirkt nur noch als Notbremse, falls es trotz abgelaufener
+        // Zeit wieder HELL ist (echter Fehler: Klappe schließt nicht, Tag bricht an).
+        const bool stillDark = (lux <= closeLightThreshold + PRECLOSE_HOLD_DARK_MARGIN_LX);
+        const bool holdAllowed = !safetyTimeout || stillDark;
+
         // Während aktiver Schließverzögerung: Timer immer verlängern
         // damit das Locklicht nicht ausgeht bevor die Klappe schließt
         bool inCloseDelay = (lightBelowSince > 0 && closeDelayMin > 0);
-        if (!safetyTimeout && ((long)(lightStateUntil - nowMs) < 20000L || inCloseDelay))
+        if (holdAllowed && ((long)(lightStateUntil - nowMs) < 20000L || inCloseDelay))
             startLightForMinutesReset(1);
 
         // ---- Abbruch-Prüfung: wird es wieder deutlich heller? ----
@@ -431,6 +487,13 @@ void runAutomatik(const DateTime &now, int nowMin, unsigned long nowMs,
                 {
                     scheduledCloseAt = 0;
                     lightState       = LIGHT_OFF;
+                    // WICHTIG: Flag zurücksetzen. Sonst bleibt das Vor-Schließen-
+                    // Licht für den Rest des Tages gesperrt (es wird nur beim
+                    // Öffnen zurückgesetzt). Sprang die Prognose z.B. morgens
+                    // fälschlich an und wurde hier wieder verworfen, käme abends
+                    // beim echten Schließen kein Vorlicht mehr. Reset macht den
+                    // Abend-Trigger wieder frei.
+                    preLightCloseDone = false;
                     addLog("Locklicht vor Schließen abgebrochen (stabil deutlich heller)");
                 }
             }
@@ -490,6 +553,32 @@ void runAutomatik(const DateTime &now, int nowMin, unsigned long nowMs,
     // Sensor ausgefallen: Timer zurücksetzen
     if (!lightAutomationAvailable)
         { lightBelowSince = 0; closeInterruptionSince = 0; }
+
+    // ===== NOTSCHLUSS-SICHERHEITSNETZ =====
+    // Letzte Absicherung: Ist die Klappe nach FORCE_CLOSE_HOUR_H (23:00) immer
+    // noch offen, obwohl überhaupt ein automatischer Schließmodus aktiv ist,
+    // dann schließen wir zwangsweise – UNABHÄNGIG vom Lux-Wert. Das fängt jeden
+    // Fall ab in dem die normale Lichtautomatik versagt (Sensor-Dauerausfall,
+    // Abend-Reboot mit nicht bereitem Sensor, hängender Timer). Einmal pro Tag.
+    // Fenster 23:00–03:00 (über Mitternacht), damit auch ein später Reboot noch
+    // abgefangen wird, aber sicher vor der Morgen-Öffnung (ab 04:00) endet.
+    const bool inForceCloseWindow = (now.hour() >= FORCE_CLOSE_HOUR_H || now.hour() < 3);
+    static int lastForceCloseDay = -1;
+    if (doorOpen && motorState == MOTOR_STOPPED && !actionLock &&
+        (closeMode == "light" || closeMode == "time") &&
+        inForceCloseWindow && now.day() != lastForceCloseDay)
+    {
+        lastForceCloseDay = now.day();
+        doorPhase   = PHASE_CLOSING;
+        motorReason = "Notschluss 23 Uhr";
+        startMotorClose(closePosition);
+        actionLock          = true;
+        lightBelowSince     = 0;
+        closeInterruptionSince = 0;
+        scheduledCloseAt    = 0;
+        addLog("🔒 Notschluss – Klappe war nach 23 Uhr noch offen (Sicherheitsnetz)");
+        relaySendOff();
+    }
 }
 
 
@@ -621,6 +710,25 @@ void runAutomatik2(const DateTime &now, int nowMin, unsigned long nowMs,
     else if (lux > door2CloseLightThreshold + CLOSE_HYSTERESIS_LX)
     {
         door2LightBelowSince = 0;
+    }
+
+    // ===== NOTSCHLUSS-SICHERHEITSNETZ KLAPPE 2 =====
+    // Wie bei Klappe 1: nach FORCE_CLOSE_HOUR_H zwangsweise schließen falls noch
+    // offen und ein Schließmodus aktiv ist. Unabhängig vom Lux-Wert.
+    // Fenster 23:00–03:00 (über Mitternacht).
+    const bool inForceCloseWindow2 = (now.hour() >= FORCE_CLOSE_HOUR_H || now.hour() < 3);
+    static int lastForceClose2Day = -1;
+    if (door2Open && !actionLock2 && !isAnyMotorRunning() &&
+        (door2CloseMode == "light" || door2CloseMode == "time") &&
+        inForceCloseWindow2 && now.day() != lastForceClose2Day)
+    {
+        lastForceClose2Day = now.day();
+        door2Phase   = PHASE_CLOSING;
+        motor2Reason = "Klappe2 Notschluss 23 Uhr";
+        startMotor2Close(door2ClosePosition);
+        actionLock2  = true;
+        door2LightBelowSince = 0;
+        addLog("🔒 Klappe2 Notschluss – nach 23 Uhr noch offen (Sicherheitsnetz)");
     }
 
     // ===== SAFETY: actionLock2 zurücksetzen wenn Motor steht =====

@@ -27,43 +27,32 @@ void handleAdvanced()
     sendHTMLChunk(renderThemeHead("Erweitert"));
 
     String body = R"rawliteral(
-<div class="header"><h3>🔧 Erweitert</h3></div>
-<div class="container">
-  <div class="card">
-    <div class="card-title">System</div>
-    <div class="status-row"><span class="label">Firmware</span>       <span>%FW_VERSION%</span></div>
-    <div class="status-row"><span class="label">WLAN Signal</span>    <span>%RSSI% dBm</span></div>
-    <div class="status-row"><span class="label">Freier Speicher</span><span>%FREE_HEAP% KB</span></div>
-  </div>
-  <div class="card">
-    <div class="card-title">Werkzeuge</div>
-    <a href="/systemtest" class="btn-link btn-open">🧪 Systemtest</a>
-    <a href="/simulation" class="btn-link btn-open" style="margin-top:8px;">🕐 Zeitoffset-Simulation</a>
-    <a href="/mqtt"       class="btn-link btn-open">📡 MQTT Einstellungen</a>
-    <a href="/telegram"   class="btn-link btn-open">📱 Telegram</a>
-    <a href="/espnow"     class="btn-link btn-open">📶 ESP-NOW Geräte</a>
-    <a href="/rgb"        class="btn-link btn-open">🎨 Lichtfarbe & Helligkeit</a>
-    <a href="/calibration" class="btn-link btn-open">🎯 Kalibrierung</a>
-    <a href="/blockade"   class="btn-link btn-open">⚡ Blockadeerkennung</a>
-    <a href="/door2-settings" class="btn-link btn-open">🚪 Klappe 2 Einstellungen</a>
-    <a href="/log"        class="btn-link btn-open">📜 Logbuch</a>
-    <a href="/fw"         class="btn-link btn-open">⬆️ Firmware Update</a>
-    <button onclick="toggleTheme()"                class="btn-open">🌙 Dark/Light Mode</button>
-  </div>
-  <div class="card danger-zone">
-    <div class="card-title" style="color:var(--red);">⚠️ System</div>
-    <button class="btn-close" onclick="rebootESP()">🔄 ESP Neustart</button>
-  </div>
+<div class="header"><h3>Einrichten</h3></div>
+<div class="card">
+  <div class="fp-system"><span class="fp-system-icon"><svg class="fp-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg></span><div><div class="fp-system-title">CoopTronic · ESP32-S3</div><div class="fp-version">Firmware %FW_VERSION%</div></div></div>
+  <div class="fp-metrics"><div><span>WLAN-Signal</span><strong>%RSSI% dBm</strong></div><div><span>Freier Speicher</span><strong>%FREE_HEAP% KB</strong></div></div>
 </div>
-<style>
-.status-row{display:flex;justify-content:space-between;margin-bottom:12px;font-size:15px;}
-.label{color:var(--muted);}
-.danger-zone{border:1px solid rgba(239,68,68,0.3);}
-.btn-open{margin-top:10px;background:var(--green);color:white;}
-.btn-close{margin-top:10px;background:var(--red);color:white;}
-.btn-link{display:block;width:100%;padding:14px;border:none;border-radius:14px;font-size:16px;font-weight:600;text-align:center;text-decoration:none;box-sizing:border-box;cursor:pointer;}
-.btn-link:active,button:active{opacity:0.7;transform:scale(0.98);}
-</style>
+<div class="fp-menu-grid">
+<section><h4 class="fp-menu-title">Stall &amp; Automatik</h4><div class="card fp-menu">
+<a class="fp-menu-row" href="/door2-settings"><svg class="fp-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21h16M6 21V4h10v17M12 12h.01"/></svg><span class="fp-menu-copy"><strong>Zweite Türe</strong><small>Zeitplan, Kalibrierung und Motorschutz</small></span><svg class="fp-icon fp-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+<a class="fp-menu-row" href="/rgb"><svg class="fp-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><span class="fp-menu-copy"><strong>Beleuchtung</strong><small>Farbe, Helligkeit und Dauer</small></span><svg class="fp-icon fp-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+<a class="fp-menu-row" href="/climate"><svg class="fp-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14.8V5a3 3 0 0 1 6 0v9.8a5 5 0 1 1-6 0ZM12 9v8"/></svg><span class="fp-menu-copy"><strong>Stallklima</strong><small>Shelly / BME280</small></span><svg class="fp-icon fp-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+</div></section><section><h4 class="fp-menu-title">Verbindungen</h4><div class="card fp-menu">
+<a class="fp-menu-row" href="/mqtt"><svg class="fp-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/></svg><span class="fp-menu-copy"><strong>MQTT</strong><small>Broker und Verbindung</small></span><svg class="fp-icon fp-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+<a class="fp-menu-row" href="/espnow"><svg class="fp-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M8 8a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg><span class="fp-menu-copy"><strong>ESP-NOW</strong><small>Externe Geräte</small></span><svg class="fp-icon fp-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+<a class="fp-menu-row" href="/telegram"><svg class="fp-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 18-7-7 18-3-8-8-3Zm8 3L21 3"/></svg><span class="fp-menu-copy"><strong>Telegram</strong><small>Alarme und Nachrichten</small></span><svg class="fp-icon fp-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+</div></section><section><h4 class="fp-menu-title">Wartung &amp; Diagnose</h4><div class="card fp-menu">
+<a class="fp-menu-row" href="/calibration"><svg class="fp-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18M12 3v18M19 3v18M2 8h6m1 8h6m1-6h6"/></svg><span class="fp-menu-copy"><strong>Kalibrierung</strong><small>Endpositionen der Hauptklappe</small></span><svg class="fp-icon fp-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+<a class="fp-menu-row" href="/blockade"><svg class="fp-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg><span class="fp-menu-copy"><strong>Blockadeerkennung</strong><small>Motorschutz und Messwerte</small></span><svg class="fp-icon fp-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+<a class="fp-menu-row" href="/systemtest"><svg class="fp-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-7 4 14 3-7h5"/></svg><span class="fp-menu-copy"><strong>Systemtest</strong><small>Sensoren und Netzwerk</small></span><svg class="fp-icon fp-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+<a class="fp-menu-row" href="/simulation"><svg class="fp-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="fp-menu-copy"><strong>Simulation</strong><small>Zeit und Helligkeit</small></span><svg class="fp-icon fp-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+<a class="fp-menu-row" href="/fw"><svg class="fp-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg><span class="fp-menu-copy"><strong>Firmware</strong><small>Version und Update</small></span><svg class="fp-icon fp-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+<a class="fp-menu-row" href="/log"><svg class="fp-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h6"/></svg><span class="fp-menu-copy"><strong>Logbuch</strong><small>Ereignisse ansehen</small></span><svg class="fp-icon fp-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+</div></section><section><h4 class="fp-menu-title">Allgemein</h4><div class="card fp-menu">
+<button type="button" class="fp-menu-row" onclick="toggleTheme()"><svg class="fp-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4 2 2 0 0 1 0-4h4a3 3 0 0 0 3-3c0-4-4-7-9-7Z"/><path d="M7 9h.01M11 6h.01M16 7h.01M6 14h.01"/></svg><span class="fp-menu-copy"><strong>Erscheinungsbild</strong><small>Hell / Dunkel umschalten</small></span><svg class="fp-icon fp-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+<button type="button" class="fp-menu-row fp-danger" onclick="rebootESP()"><svg class="fp-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg><span class="fp-menu-copy"><strong>Neustart</strong><small>ESP32 neu starten</small></span><svg class="fp-icon fp-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+</div></section>
+</div>
 <script>
 function rebootESP(){ if(!confirm("ESP wirklich neu starten?")) return; fetch("/reset",{method:"POST"}); setTimeout(()=>location.href="/",4000); }
 function toggleTheme(){ fetch("/set-theme",{method:"POST",body:new URLSearchParams({theme:document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark"})}).then(()=>location.reload()); }
@@ -101,7 +90,7 @@ void handleEspNow()
     }
 
     html += R"rawliteral(
-<div class="header"><h3>📶 ESP-NOW Geräte</h3></div>
+<div class="header"><a class="page-back" href="/advanced">← Einrichten</a><h3>ESP-NOW</h3></div>
 <div class="container">
 
   <!-- Eigene MAC -->
@@ -140,7 +129,7 @@ void handleEspNow()
 
   <!-- BME280 Einstellungen -->
   <div class="card">
-    <div class="card-title">🌡 BME280 Außensensor</div>
+    <div class="card-title">BME280 Außensensor</div>
     <div class="row-toggle">
       <div>
         <div style="font-size:15px;">ESP-NOW Empfang</div>
@@ -161,7 +150,7 @@ void handleEspNow()
 
   <!-- Relais ESP -->
   <div class="card">
-    <div class="card-title">🔌 Relais ESP32</div>
+    <div class="card-title">Relais ESP32</div>
     <div class="row-toggle">
       <div>
         <div style="font-size:15px;">Relais aktivieren</div>
@@ -334,8 +323,8 @@ void handleBlockade()
     String html = renderThemeHead("Blockadeerkennung");
     html += R"rawliteral(
 <div class="header" style="position:relative;">
-  <h3>⚡ Blockadeerkennung</h3>
-  <button onclick="toggleHelp()" style="position:absolute;top:22px;right:16px;width:32px;height:32px;border-radius:50%;background:var(--bg);color:var(--muted);font-size:16px;font-weight:700;padding:0;border:1px solid var(--border);">?</button>
+  <a class="page-back" href="/advanced">← Einrichten</a><h3>Blockadeerkennung</h3>
+  <button onclick="toggleHelp()" style="position:absolute;top:43px;right:2px;width:36px;height:36px;min-height:36px;margin:0;border-radius:50%;background:var(--bg);color:var(--muted);font-size:16px;font-weight:700;padding:0;border:1px solid var(--border);">?</button>
 </div>
 
 <!-- HILFE MODAL -->
@@ -422,7 +411,7 @@ void handleBlockade()
         Empfehlung: Leerlaufstrom × 4 bis 5.<br>
         Bei zu vielen Fehlauslösungen erhöhen, bei träger Reaktion verringern.
       </div>
-      <button type="button" onclick="save()" class="btn-open" style="margin-top:16px;">💾 Speichern</button>
+      <button type="button" onclick="save()" class="btn-open" style="margin-top:16px;">Speichern</button>
     </form>
     <div id="msg" style="margin-top:10px;font-size:14px;color:var(--green);display:none;">✅ Gespeichert</div>
   </div>
@@ -489,7 +478,7 @@ void handleFw()
 {
     String html = renderThemeHead("Firmware Update");
     html += R"rawliteral(
-<div class="header"><h2>⬆️ Firmware Update</h2></div>
+<div class="header"><a class="page-back" href="/advanced">← Einrichten</a><h2>Firmware</h2></div>
 <div class="container">
   <div class="card">
     <div style="margin-bottom:12px;font-size:14px;color:var(--muted);">Aktuelle Version: <strong>%FW_VERSION%</strong></div>
@@ -533,7 +522,7 @@ void handleSelftest()
 {
     String html = renderThemeHead("Systemtest");
     html += R"rawliteral(
-<div class="header"><h3>🧪 Systemtest</h3></div>
+<div class="header"><a class="page-back" href="/advanced">← Einrichten</a><h3>Systemtest</h3></div>
 <div class="container">
   <div class="card">
     <div class="card-title">System</div>
@@ -553,7 +542,7 @@ void handleSelftest()
     <div class="status-row"><span class="label">WLAN Signal</span><span id="rssiStatus">%RSSI% dBm</span></div>
     <div class="status-row"><span class="label">IP-Adresse</span> <span>%IP%</span></div>
   </div>
-  <div class="card"><button onclick="location.reload()" class="btn-open">🔄 Erneut prüfen</button></div>
+  <div class="card"><button onclick="location.reload()" class="btn-open">Erneut prüfen</button></div>
 </div>
 <style>
 .status-row{display:flex;justify-content:space-between;margin-bottom:12px;font-size:15px;}
@@ -591,12 +580,12 @@ void handleMqtt()
 {
     String html = renderThemeHead("MQTT Einstellungen");
     html += R"rawliteral(
-<div class="header"><h3>📡 MQTT Einstellungen</h3></div>
+<div class="header"><a class="page-back" href="/advanced">← Einrichten</a><h3>MQTT</h3></div>
 <div class="container">
   <div class="card">
     <form method="POST" action="/save-mqtt">
       <div class="section">
-        <div class="section-title">🔌 Verbindung</div>
+        <div class="section-title">Verbindung</div>
         <div class="field"><label><input type="checkbox" name="enabled" %MQTT_ENABLED%> MQTT aktivieren</label></div>
         <div class="row">
           <div class="field"><label>Broker Host</label><input name="host" value="%HOST%"></div>
@@ -604,7 +593,7 @@ void handleMqtt()
         </div>
       </div>
       <div class="section">
-        <div class="section-title">🆔 Identität</div>
+        <div class="section-title">Identität</div>
         <div class="field"><label>Client ID</label><input name="clientId" value="%CLIENTID%"></div>
         <div class="field"><label>Base Topic</label><input name="base" value="%BASE%"></div>
         <div class="field"><label>User</label><input name="user" value="%USER%"></div>
@@ -615,11 +604,11 @@ void handleMqtt()
             <button type="button" onclick="togglePass()" class="eye-btn">👁</button>
           </div>
         </div>
-        <button type="button" onclick="testMqtt()" class="btn-test">🧪 Verbindung testen</button>
+        <button type="button" onclick="testMqtt()" class="btn-test">Verbindung testen</button>
         <div id="mqttTestResult" style="margin-top:8px;font-size:13px;font-weight:600;text-align:center;"></div>
       </div>
       <div class="status-box %MQTT_STATUS_CLASS%">%MQTT_STATUS%</div>
-      <button type="submit" class="btn-open">💾 Speichern</button>
+      <button type="submit" class="btn-open">Speichern</button>
     </form>
   </div>
 </div>
@@ -701,12 +690,12 @@ void handleTelegram()
 {
     String html = renderThemeHead("Telegram");
     html += R"rawliteral(
-<div class="header"><h3>📱 Telegram</h3></div>
+<div class="header"><a class="page-back" href="/advanced">← Einrichten</a><h3>Telegram</h3></div>
 <div class="container">
   <div class="card">
     <form method="POST" action="/save-telegram">
       <div class="section">
-        <div class="section-title">🔌 Verbindung</div>
+        <div class="section-title">Verbindung</div>
         <div class="field"><label><input type="checkbox" name="enabled" %TG_ENABLED%> Telegram aktivieren</label></div>
         <div class="field"><label>Bot-Token</label>
           <div class="password-wrapper">
@@ -717,7 +706,7 @@ void handleTelegram()
         <div class="field"><label>Chat-ID</label><input name="chatId" value="%TG_CHAT%" placeholder="z.B. 12345678 oder -100..."></div>
       </div>
       <div class="section">
-        <div class="section-title">⏰ Alarm-Deadline</div>
+        <div class="section-title">Alarm-Deadline</div>
         <div class="row">
           <div class="field"><label>Stunde</label><input name="dh" type="number" min="0" max="23" value="%TG_DH%"></div>
           <div class="field"><label>Minute</label><input name="dm" type="number" min="0" max="59" value="%TG_DM%"></div>
@@ -725,7 +714,7 @@ void handleTelegram()
         <div style="font-size:12px;color:var(--muted);margin-top:6px;">Ist die Klappe zu dieser Uhrzeit noch geschlossen, wird ein Alarm gesendet.</div>
       </div>
       <div class="section">
-        <div class="section-title">🌙 Nacht-Alarm (Tür offen)</div>
+        <div class="section-title">Nacht-Alarm (Tür offen)</div>
         <div class="field"><label><input type="checkbox" name="nNight" %TG_NN%> Alarm wenn Klappe nachts noch offen</label></div>
         <div class="row">
           <div class="field"><label>Stunde</label><input name="nh" type="number" min="0" max="23" value="%TG_NH%"></div>
@@ -734,21 +723,21 @@ void handleTelegram()
         <div style="font-size:12px;color:var(--muted);margin-top:6px;">Ist die Klappe zu dieser Uhrzeit noch offen, wird ein Alarm gesendet (Raubtier-Schutz).</div>
       </div>
       <div class="section">
-        <div class="section-title">📨 Benachrichtigungen</div>
+        <div class="section-title">Benachrichtigungen</div>
         <div class="field"><label><input type="checkbox" name="nOpen"  %TG_NO%> Nachricht beim Öffnen</label></div>
         <div class="field"><label><input type="checkbox" name="nClose" %TG_NC%> Nachricht beim Schließen</label></div>
       </div>
-      <button type="button" onclick="tgTest()" class="btn-test">🧪 Testnachricht senden</button>
+      <button type="button" onclick="tgTest()" class="btn-test">Testnachricht senden</button>
       <div id="tgRes" style="margin-top:8px;font-size:13px;font-weight:600;text-align:center;"></div>
-      <button type="submit" class="btn-open">💾 Speichern</button>
+      <button type="submit" class="btn-open">Speichern</button>
     </form>
-    <p style="font-size:12px;color:var(--muted);margin-top:12px;line-height:1.5;">
-      <b>Einrichtung:</b><br>
+    <details class="fp-help"><summary>Einrichtung des Telegram-Bots</summary><p>
+
       1. In Telegram <b>@BotFather</b> anschreiben → <code>/newbot</code> → Token kopieren<br>
       2. Den neuen Bot selbst anschreiben (mindestens eine Nachricht)<br>
       3. <b>@userinfobot</b> anschreiben → eigene Chat-ID kopieren<br>
       4. Token + Chat-ID hier eintragen, aktivieren und testen
-    </p>
+    </p></details>
   </div>
 </div>
 <style>
@@ -824,16 +813,16 @@ void handleCalibration()
 {
     String html = renderThemeHead("Kalibrierung");
     html += R"rawliteral(
-<div class="header"><h3>🎯 Kalibrierung</h3></div>
+<div class="header"><a class="page-back" href="/advanced">← Einrichten</a><h3>Kalibrierung</h3></div>
 <div class="container">
   <div class="card">
-    <div class="card-title">🧰 Einlernen</div>
+    <div class="card-title">Einlernen</div>
     <p style="font-size:14px;color:var(--muted);">Fahre die Klappe in die gewünschte Endposition und starte den Einlernmodus.</p>
     <button class="btn-open" onclick="startLearn()">Einlernmodus starten</button>
     <div id="learnStatus" style="margin-top:12px;font-size:14px;"></div>
   </div>
   <div class="card">
-    <div class="card-title">🎚 Manuelle Steuerung</div>
+    <div class="card-title">Manuelle Steuerung</div>
     <div style="display:flex;gap:10px;">
       <button class="btn-open"  style="flex:1;" onclick="motorUp()">⬆ Hoch</button>
       <button style="flex:1;background:var(--orange);color:white;border:none;border-radius:14px;padding:14px;font-weight:600;cursor:pointer;" onclick="motorStopBtn()">⏹ Stop</button>
@@ -842,7 +831,7 @@ void handleCalibration()
     <div id="motorStatus" style="margin-top:12px;font-size:14px;"></div>
   </div>
   <div class="card">
-    <div class="card-title">📊 Endpositionen</div>
+    <div class="card-title">Endpositionen</div>
     <div style="display:flex;gap:16px;margin-top:10px;">
       <div style="flex:1;background:var(--bg);padding:14px;border-radius:12px;text-align:center;"><div style="font-size:13px;color:var(--muted);">Offen</div><div id="posOpen" style="font-weight:bold;font-size:18px;">--</div></div>
       <div style="flex:1;background:var(--bg);padding:14px;border-radius:12px;text-align:center;"><div style="font-size:13px;color:var(--muted);">Geschlossen</div><div id="posClose" style="font-weight:bold;font-size:18px;">--</div></div>
@@ -877,52 +866,201 @@ void handleLearn()
 
 void handleLearnPage()
 {
-    server.client().setNoDelay(true); server.sendHeader("Connection", "close"); server.send(200, "text/html; charset=UTF-8", R"rawliteral(
-<!DOCTYPE html><html lang="de"><head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Einlernen</title>
-<style>body{font-family:Arial,sans-serif;background:#f2f4f7;margin:0;padding:20px;}.card{background:white;padding:20px;border-radius:12px;box-shadow:0 2px 6px rgba(0,0,0,0.1);text-align:center;}button{width:100%;padding:14px;font-size:18px;border:none;border-radius:8px;background:#4CAF50;color:white;cursor:pointer;}</style>
-</head><body>
+    String html = renderThemeHead("Einlernen");
+    html += R"rawliteral(
+<div class="header"><a class="page-back" href="/calibration">← Kalibrierung</a><h3>Einlernen</h3></div>
 <div class="card">
-  <h2>Einlernen starten?</h2>
+  <div class="card-title">Endpositionen</div>
   <p>Die Klappe wird geöffnet.<br>Drücke den Taster, um die Endlagen zu speichern.</p>
-  <button onclick="fetch('/learn').then(()=>location.href='/')">Ja, Einlernen starten</button>
-  <br><br><a href="/">Abbrechen</a>
+  <button class="btn-open" onclick="fetch('/learn').then(()=>location.href='/')">Ja, Einlernen starten</button>
+  <a class="btn-link fp-secondary" href="/">Abbrechen</a>
 </div>
-</body></html>
-)rawliteral");
+)rawliteral";
+    html += renderFooter();
+    sendHTML(html);
 }
 
 // ==================================================
 // LOGBUCH
 // ==================================================
+// Escape log text before embedding it in HTML (messages may contain user input).
+static String logEscape(const String &value)
+{
+    String safe;
+    safe.reserve(value.length() + 16);
+    for (unsigned int i = 0; i < value.length(); ++i) {
+        switch (value[i]) {
+            case '&': safe += "&amp;"; break;
+            case '<': safe += "&lt;"; break;
+            case '>': safe += "&gt;"; break;
+            case '"': safe += "&quot;"; break;
+            case '\'': safe += "&#39;"; break;
+            default: safe += value[i]; break;
+        }
+    }
+    return safe;
+}
+
+// Keep the classification local to the UI: older log lines have no level field.
+static const char *logLevel(const String &message)
+{
+    String lower = message;
+    lower.toLowerCase();
+    if (message.indexOf("❌") >= 0 || lower.indexOf("blockade erkannt (") >= 0 ||
+        lower.indexOf("blockade klappe2 (") >= 0) return "error";
+    if (message.indexOf("⚠") >= 0 || lower.indexOf("warn") >= 0 ||
+        lower.indexOf("bme280 esp-now timeout") >= 0) return "warn";
+    if (lower.indexOf("error") >= 0 || lower.indexOf("fehler") >= 0) return "error";
+    return "info";
+}
+
 void handleLogbook()
 {
-    String html = renderThemeHead("Logbuch");
-    html += R"rawliteral(
-<div class="header"><h3>📜 Logbuch</h3></div>
-<div class="container">
-  <div class="card">
-    <div class="card-title">Ereignisse</div>
-    <div id="logContainer" class="log-container">%LOG_ENTRIES%</div>
-    <button class="btn-close" onclick="clearLog()">🗑 Log löschen</button>
-    <button class="btn-close" onclick="location.href='/log/download'" style="background:var(--blue,#3b82f6);margin-top:8px;">⬇️ Log herunterladen</button>
-  </div>
-</div>
+    sendHTMLStart(200);
+    sendHTMLChunk(renderThemeHead("Logbuch"));
+    sendHTMLChunk(R"rawliteral(
 <style>
-.log-container{max-height:320px;overflow-y:auto;margin-top:10px;margin-bottom:14px;padding-right:4px;}
-.log-entry{padding:10px 12px;margin-bottom:8px;border-radius:12px;background:var(--bg);font-size:14px;line-height:1.4;border-left:4px solid var(--green);}
-.log-entry.error{border-left:4px solid var(--red);}.log-entry.warn{border-left:4px solid var(--orange);}
-.btn-close{background:var(--red);}
+.log-page{display:grid;gap:12px;min-width:0;}
+.log-page [hidden]{display:none!important;}
+.log-page .log-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.log-heading h1{font-size:24px;letter-spacing:-.6px;margin:0;line-height:1.2;}
+.log-actions{display:flex;gap:6px;}
+.log-page button{width:auto;margin:0;min-width:0;}
+.log-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 10px;background:var(--card);color:var(--text);border:1px solid var(--border);font-size:13px;}
+.log-actions svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+.log-actions .log-delete{color:var(--red);}
+.log-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+.log-stat{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;min-width:0;}
+.log-stat span{display:block;color:var(--muted);font-size:12px;}
+.log-stat strong{font-size:24px;line-height:1.3;font-variant-numeric:tabular-nums;}
+.log-stat .has-warn{color:var(--orange);}.log-stat .has-error{color:var(--red);}
+.log-tools{display:grid;gap:8px;}
+.log-search{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:0 10px;}
+.log-search svg{width:18px;height:18px;flex:none;fill:none;stroke:var(--muted);stroke-width:1.8;stroke-linecap:round;}
+.log-search input{width:100%;min-width:0;background:transparent;color:var(--text);border:0!important;padding:11px 0;font:inherit;font-size:16px;}
+.log-search input:focus{outline:0;}.log-search:focus-within{outline:2px solid var(--accent);outline-offset:2px;}
+.log-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:3px;gap:3px;border:1px solid var(--border);border-radius:8px;background:var(--surface);}
+.log-filters button{padding:7px 2px;min-height:38px;font-size:13px;background:transparent;color:var(--muted);border:1px solid transparent;}
+.log-filters button[aria-pressed="true"]{background:var(--card);color:var(--green);border-color:var(--border);}
+.log-page .log-list{padding:0;margin:0;overflow:hidden;}
+.log-day{margin:0;padding:10px 14px 6px;color:var(--muted);font-size:11px;font-weight:750;letter-spacing:.065em;text-transform:uppercase;background:var(--surface);border-bottom:1px solid var(--border);}
+.log-item{display:grid;grid-template-columns:46px 9px minmax(0,1fr);align-items:baseline;gap:9px;padding:10px 14px;border-bottom:1px solid var(--border);font-size:14px;line-height:1.45;}
+.log-item:last-child{border-bottom:0;}
+.log-item time{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+.log-dot{width:7px;height:7px;border-radius:50%;background:var(--green);align-self:start;margin-top:7px;}
+.log-item[data-level="warn"] .log-dot{background:var(--orange);}.log-item[data-level="error"] .log-dot{background:var(--red);}
+.log-message{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;}
+.log-kind{display:block;font-size:11px;font-weight:700;margin-bottom:2px;}
+.log-item[data-level="warn"] .log-kind{color:var(--orange);}.log-item[data-level="error"] .log-kind{color:var(--red);}
+.log-empty{color:var(--muted);text-align:center;font-size:14px;padding:24px 12px;}
+.log-meta{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+#logFeedback{font-size:13px;color:var(--red);margin:0;}
+@media(max-width:430px){.log-stat{padding:9px 8px;}.log-stat span{font-size:11px;}.log-stat strong{font-size:22px;}.log-item{padding:10px;gap:6px;grid-template-columns:42px 8px minmax(0,1fr);}.log-heading h1{font-size:23px;}}
 </style>
+<section class="log-page" aria-label="Logbuch">
+  <header class="log-heading"><h1>Logbuch</h1><div class="log-actions">
+    <button id="logDownload" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download</button>
+    <button id="logDelete" class="log-delete" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>Löschen</button>
+  </div></header>
+  <div class="log-stats" aria-label="Alle gespeicherten Ereignisse">
+    <div class="log-stat"><span>Ereignisse</span><strong id="logTotal">–</strong></div>
+    <div class="log-stat"><span>Warnungen</span><strong id="logWarn">–</strong></div>
+    <div class="log-stat"><span>Fehler</span><strong id="logError">–</strong></div>
+  </div>
+  <div class="log-tools">
+    <label class="log-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="logSearch" type="search" aria-label="Ereignisse durchsuchen" placeholder="Ereignisse durchsuchen …" autocomplete="off"></label>
+    <div class="log-filters" role="group" aria-label="Ereignisse filtern">
+      <button type="button" data-filter="all" aria-pressed="true">Alle</button><button type="button" data-filter="info" aria-pressed="false">Info</button><button type="button" data-filter="warn" aria-pressed="false">Warnung</button><button type="button" data-filter="error" aria-pressed="false">Fehler</button>
+    </div>
+  </div>
+  <div class="log-meta"><span id="logResult" role="status"></span><span>Neueste zuerst</span></div>
+  <p id="logFeedback" role="alert" hidden></p>
+  <div class="card log-list" id="logList">
+)rawliteral");
+
+    // Read the ring buffer newest-first, stream small batches to limit heap use.
+    String batch;
+    batch.reserve(2300);
+    for (int i = 0; i < LOG_SIZE; ++i) {
+        const int idx = (logIndex + LOG_SIZE - 1 - i) % LOG_SIZE;
+        const String entry = logbook[idx];
+        if (!entry.length()) continue;
+        const String separator = " – "; // UTF-8: use byte length, not character count.
+        const int sep = entry.indexOf(separator);
+        String stamp = sep > 0 ? entry.substring(0, sep) : String("");
+        String message = sep > 0 ? entry.substring(sep + separator.length()) : entry;
+        const char *level = logLevel(message);
+        batch += "<div class='log-item' data-level='";
+        batch += level;
+        batch += "'><time>";
+        batch += logEscape(stamp);
+        batch += "</time><span class='log-dot' aria-hidden='true'></span><div>";
+        if (strcmp(level, "warn") == 0) batch += "<span class='log-kind'>Warnung</span>";
+        else if (strcmp(level, "error") == 0) batch += "<span class='log-kind'>Fehler</span>";
+        batch += "<div class='log-message'>";
+        batch += logEscape(message);
+        batch += "</div></div></div>";
+        if (batch.length() >= 1600) { sendHTMLChunk(batch); batch = ""; }
+    }
+    if (batch.length()) sendHTMLChunk(batch);
+    sendHTMLChunk(R"rawliteral(
+    <div class="log-empty" id="logEmpty" hidden></div>
+  </div>
+</section>
 <script>
-document.getElementById("logContainer").scrollTop=document.getElementById("logContainer").scrollHeight;
-function clearLog(){ fetch("/log/clear",{method:"POST"}).then(()=>location.reload()); }
+(function(){
+  var list=document.getElementById('logList'), input=document.getElementById('logSearch');
+  var rows=Array.from(list.querySelectorAll('.log-item')), buttons=Array.from(document.querySelectorAll('.log-filters button'));
+  var filter='all', groups=[], previous=null, group=null;
+  var total=rows.length,warn=0,error=0;
+  rows.forEach(function(row){
+    var time=row.querySelector('time'), stamp=time.textContent;
+    var match=stamp.match(/^(\d{2}\.\d{2}\.\d{4}) (\d{2}:\d{2})$/);
+    var day=match?match[1]:'Ohne Datumsangabe';
+    if(day!==previous){
+      var heading=document.createElement('h2');heading.className='log-day';heading.textContent=day;
+      list.insertBefore(heading,row);group={heading:heading,visible:0};groups.push(group);previous=day;
+    }
+    row.logGroup=group;
+    row.logSearch=(stamp+' '+row.textContent).toLocaleLowerCase('de');
+    time.textContent=match?match[2]:(stamp||'–');time.title=stamp;
+    if(row.dataset.level==='warn')warn++;
+    if(row.dataset.level==='error')error++;
+  });
+  document.getElementById('logTotal').textContent=total;
+  var w=document.getElementById('logWarn'),e=document.getElementById('logError');
+  w.textContent=warn;e.textContent=error;
+  if(warn)w.classList.add('has-warn');if(error)e.classList.add('has-error');
+  function apply(){
+    var query=input.value.trim().toLocaleLowerCase('de'),visible=0;
+    groups.forEach(function(g){g.visible=0;});
+    rows.forEach(function(row){
+      var show=(filter==='all'||filter===row.dataset.level)&&row.logSearch.indexOf(query)!==-1;
+      row.hidden=!show;if(show){visible++;row.logGroup.visible++;}
+    });
+    groups.forEach(function(g){g.heading.hidden=!g.visible;});
+    var empty=document.getElementById('logEmpty');empty.hidden=visible!==0;
+    empty.textContent=total?'Keine passenden Ereignisse.':'Noch keine Einträge vorhanden.';
+    document.getElementById('logResult').textContent=visible+' von '+total+' Ereignissen';
+  }
+  buttons.forEach(function(button){button.addEventListener('click',function(){
+    filter=button.dataset.filter;buttons.forEach(function(b){b.setAttribute('aria-pressed',String(b===button));});apply();
+  });});
+  input.addEventListener('input',apply);apply();
+  document.getElementById('logDownload').addEventListener('click',function(){location.href='/log/download';});
+  var del=document.getElementById('logDelete'),feedback=document.getElementById('logFeedback');
+  del.addEventListener('click',function(){
+    if(!confirm('Alle Logeinträge wirklich löschen?'))return;
+    del.disabled=true;feedback.hidden=true;
+    fetch('/log/clear',{method:'POST'}).then(function(r){
+      if(!r.ok)throw new Error('HTTP '+r.status);location.reload();
+    }).catch(function(){feedback.textContent='Logbuch konnte nicht gelöscht werden. Bitte erneut versuchen.';feedback.hidden=false;del.disabled=false;});
+  });
+})();
 </script>
-)rawliteral";
-    html += renderFooter();
-    html.replace("%LOG_ENTRIES%", buildLogHTML());
-    sendHTML(html);
+)rawliteral");
+    sendHTMLChunk(renderFooter());
+    sendHTMLEnd();
 }
 
 // ==================================================
@@ -932,7 +1070,7 @@ void handleRgb()
 {
     String html = renderThemeHead("Lichtfarbe");
     html += R"rawliteral(
-<div class="header"><h3>🎨 Lichtfarbe & Helligkeit</h3></div>
+<div class="header"><a class="page-back" href="/advanced">← Einrichten</a><h3>Beleuchtung</h3></div>
 <div class="container">
   <div class="card">
     <div class="card-title">Locklicht Farbe</div>
@@ -1015,7 +1153,7 @@ void handleRgb()
       Der Rot-Testmodus bleibt immer rot.
     </div>
     <div class="card" style="margin-top:16px;">
-  <div class="card-title">💡 Stalllicht</div>
+  <div class="card-title">Stalllicht</div>
 
   <div class="form-row" style="margin-top:10px;">
     <label style="display:flex;align-items:center;gap:10px;font-size:14px;">
@@ -1188,8 +1326,12 @@ void handleSimulation()
 {
     String html = renderThemeHead("Simulation");
     html += R"HTML(
-<div class="header"><h3>🧪 Simulation</h3></div>
+<div class="header"><a class="page-back" href="/advanced">← Einrichten</a><h3>Simulation</h3></div>
 <div class="container">
+
+  <div class="card" id="simWarning" style="background:#7c2d12;color:white;display:none;">
+    ⚠️ Simulation aktiv – bitte nach dem Test zurücksetzen!
+  </div>
 
   <!-- STATUS CARD -->
   <div class="card">
@@ -1215,7 +1357,7 @@ void handleSimulation()
 
   <!-- ZEIT OFFSET -->
   <div class="card">
-    <div class="card-title">🕐 Zeitoffset</div>
+    <div class="card-title">Zeitoffset</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
       <div><label>Stunden</label><input type="number" id="offHours" min="-23" max="23" value="0"></div>
       <div><label>Minuten</label><input type="number" id="offMinutes" min="-59" max="59" value="0"></div>
@@ -1235,7 +1377,7 @@ void handleSimulation()
 
   <!-- LUX SIMULATION -->
   <div class="card">
-    <div class="card-title">💡 Helligkeits-Simulation</div>
+    <div class="card-title">Helligkeits-Simulation</div>
     <label>Fixer Lux-Wert (Override)</label>
     <div style="display:flex;gap:8px;">
       <input type="number" id="luxFixed" min="0" max="120000" placeholder="z.B. 50" style="flex:1;">
@@ -1251,7 +1393,7 @@ void handleSimulation()
     </div>
     <button onclick="clearLux()" style="background:var(--muted);margin-top:10px;">❌ Lux-Override deaktivieren</button>
 
-    <div class="card-title" style="margin-top:16px;">📉 Lux-Kurve simulieren</div>
+    <div class="card-title" style="margin-top:16px;">Lux-Kurve simulieren</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
       <div><label>Start (lx)</label><input type="number" id="luxStart" value="300" min="0" max="120000"></div>
       <div><label>Ende (lx)</label><input type="number" id="luxEnd" value="0" min="0" max="120000"></div>
@@ -1267,15 +1409,9 @@ void handleSimulation()
     <button class="danger" onclick="resetAll()">🔄 Alles zurücksetzen (Echtzeit + echter Sensor)</button>
   </div>
 
-  <div class="card" id="simWarning" style="background:#7c2d12;color:white;display:none;">
-    ⚠️ Simulation aktiv – bitte nach dem Test zurücksetzen!
-  </div>
+
 </div>
-<nav>
-  <a href="/">🏠<br>Start</a>
-  <a href="/settings">⚙️<br>Einstellungen</a>
-  <a href="/advanced">🔧<br>Erweitert</a>
-</nav>
+
 <script>
 var realHour = 0, realMin = 0;
 
@@ -1346,6 +1482,7 @@ loadStatus();
 setInterval(loadStatus, 4000);
 </script>
 )HTML";
+    html += renderFooter();
     sendHTML(html);
 }
 

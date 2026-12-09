@@ -62,3 +62,6 @@ void handleLogbook();
 void handleSimulation();
 void handleSimulationStatus();
 void handleSimulationSet();
+
+void handleClimate();
+void handleSaveClimate();

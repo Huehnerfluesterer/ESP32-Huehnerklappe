@@ -212,7 +212,13 @@ void loadDoorState()
         doorOpen  = false;
         doorPhase = PHASE_IDLE;
         saveDoorState();
+        return;
     }
+    // doorPhase nach dem Boot konsistent setzen.
+    // Wenn doorOpen == true nach einem Reset während des Öffnens gesetzt wurde
+    // (startMotorOpen setzt doorOpen vorab auf true), wird die Tür als offen
+    // behandelt und kein erneuter Öffnungsvorgang gestartet.
+    doorPhase = doorOpen ? PHASE_OPEN : PHASE_IDLE;
 }
 
 // ==================================================
@@ -355,7 +361,7 @@ void loadRgbSettings()
 
 void saveCloseDelay()
 {
-    uint8_t val = (uint8_t)constrain(closeDelayMin, 0, 30);
+    uint8_t val = (uint8_t)constrain(closeDelayMin, 0, 45);
     EEPROM.put(EEPROM_ADDR_CLOSE_DELAY, val);
     EEPROM.commit();
 }
@@ -365,7 +371,7 @@ void loadCloseDelay()
     uint8_t val;
     EEPROM.get(EEPROM_ADDR_CLOSE_DELAY, val);
     if (val == 0xFF) val = 0;  // nie beschrieben → 0 (kein Delay)
-    closeDelayMin = constrain((int)val, 0, 30);
+    closeDelayMin = constrain((int)val, 0, 45);
 }
 
 void saveNightAlarm()
@@ -452,7 +458,9 @@ void loadDoor2State()
         door2Open  = false;
         door2Phase = PHASE_IDLE;
         saveDoor2State();
+        return;
     }
+    door2Phase = door2Open ? PHASE_OPEN : PHASE_IDLE;
 }
 
 void saveDoor2MotorPositions()
@@ -480,7 +488,7 @@ void loadDoor2LimitSwitchSetting()
 
 void saveDoor2CloseDelay()
 {
-    uint8_t val = (uint8_t)constrain(door2CloseDelayMin, 0, 30);
+    uint8_t val = (uint8_t)constrain(door2CloseDelayMin, 0, 45);
     EEPROM.put(EEPROM_ADDR_DOOR2_CLOSE_DLY, val);
     EEPROM.commit();
 }
@@ -490,7 +498,7 @@ void loadDoor2CloseDelay()
     uint8_t val;
     EEPROM.get(EEPROM_ADDR_DOOR2_CLOSE_DLY, val);
     if (val == 0xFF) val = 0;
-    door2CloseDelayMin = constrain((int)val, 0, 30);
+    door2CloseDelayMin = constrain((int)val, 0, 45);
 }
 
 void saveDoor2BlockadeThreshold()

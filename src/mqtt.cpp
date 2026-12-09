@@ -1,4 +1,5 @@
 #include "mqtt.h"
+#include "climate.h"
 #include "storage.h"
 #include "door.h"
 #include "logic.h"
@@ -29,6 +30,12 @@ static unsigned long mqttDisconnectAt       = 0;        // Zeitstempel des Disco
 static bool          mqttDisconnectLogged   = false;    // wurde der aktuelle Disconnect schon geloggt?
 const  unsigned long MQTT_STATUS_INTERVAL_MS = 10000UL;
 
+// Nur Aussetzer ab dieser Dauer ins Web-Log schreiben. Kurze Reconnects
+// (typisch 30-180s, folgenlos) würden das Log sonst zumüllen. Wird erst beim
+// Wiederverbinden RÜCKWIRKEND ausgewertet: war die Lücke kürzer, bleibt das
+// Log still (kein "verloren" UND kein "verbunden").
+const  unsigned long MQTT_LOG_MIN_DOWN_MS    = 120000UL;  // 2 min
+
 // ---- Crash-Schutz ----
 // WiFi-Disconnect kann den TCP-Socket unter PubSubClient wegziehen.
 // Wenn PubSubClient dann .loop(), .connected() oder .disconnect() aufruft,
@@ -36,6 +43,22 @@ const  unsigned long MQTT_STATUS_INTERVAL_MS = 10000UL;
 // wird wenn WiFi verloren geht. Danach wird KEINE PubSubClient-Funktion
 // mehr aufgerufen bis WiFi stabil zurück ist und wir .stop()+.connect() machen.
 static volatile bool mqttSocketSafe = false;
+
+// ---- Publish-on-Change ----
+// Merkt sich die zuletzt gesendeten Zustände. Ändert sich einer (egal ob durch
+// MQTT, Taster oder Automatik), wird SOFORT gesendet statt erst beim nächsten
+// 10-Sekunden-Takt. -1 = "noch nie gesendet" -> erzwingt ersten Publish.
+static int8_t        lastDoorOpen      = -1;
+static int8_t        lastDoor2Open     = -1;
+static int8_t        lastMoving        = -1;
+static int8_t        lastMoving2       = -1;
+static int8_t        lastLightActive   = -1;
+static int8_t        lastStallLight    = -1;
+static int8_t        lastSensorOk      = -1;
+static unsigned long lastChangePublish = 0;
+// Änderungen innerhalb dieses Fensters werden gebündelt (verhindert Mehrfach-
+// Sendungen wenn mehrere Zustände quasi gleichzeitig kippen).
+const  unsigned long MQTT_CHANGE_THROTTLE_MS = 150UL;
 
 // ==================================================
 // HELPER
@@ -96,8 +119,9 @@ void mqttPublishStatus()
     bool timeValid    = rtcOk || (nowDT.year() > 2000);
     doc["time"]       = timeValid ? nowDT.timestamp(DateTime::TIMESTAMP_TIME) : "--:--:--";
     doc["date"]       = timeValid ? (String(nowDT.day()) + "." + String(nowDT.month()) + "." + String(nowDT.year())) : "-";
-    doc["door"]       = doorOpen ? "Offen" : "Geschlossen";
-    doc["moving"]     = (motorState != MOTOR_STOPPED) ? "1" : "0";
+
+    doc["door"]       = doorOpen;                        // bool: true = offen
+    doc["moving"]     = (motorState != MOTOR_STOPPED);   // bool
 
     // Türposition in % berechnen
     int doorPct = 0;
@@ -114,19 +138,81 @@ void mqttPublishStatus()
     }
     doc["door_pct"]   = doorPct;
 
-    doc["light"]      = isfinite(lux) ? String(lux, 1) : "n/a";
-    doc["sensor"]     = (hasVEML && !vemlHardError) ? "VEML7700 OK" : "Lichtsensor Fehler";
-    doc["lightState"] = lightActive ? "An" : "Aus";
-    doc["stallLight"] = stallLightActive ? "An" : "Aus";
+    if (isfinite(lux)) doc["light"] = lux;               // echter Float statt String
+    else               doc["light"] = nullptr;           // -> JSON null statt "n/a"
+    doc["sensorOk"]   = (hasVEML && !vemlHardError);     // bool statt "VEML7700 OK"/"…Fehler"
+    doc["lightState"] = lightActive;                     // bool: Locklicht
+    doc["stallLight"] = stallLightActive;                // bool: Stalllicht
     doc["fw"]         = FW_VERSION;
     doc["statOpen"]   = statOpenCount;
     doc["statClose"]  = statCloseCount;
     doc["statMinOpen"]= (int)(statOpenDurationMs / 60000UL);
     // Klappe 2
-    doc["door2"]      = door2Open ? "Offen" : "Geschlossen";
-    doc["moving2"]    = (motor2State != MOTOR_STOPPED) ? "1" : "0";
+    doc["door2"]      = door2Open;                        // bool
+    doc["moving2"]    = (motor2State != MOTOR_STOPPED);   // bool
     String out; serializeJson(doc, out);
     mqttPublish(t("tele/status"), out);
+}
+
+// Einzelne, retained Zustands-Topics für Symcon (ohne eigenes Auswerte-Skript).
+// Jedes Topic lässt sich im Standard-MQTT-Modul direkt an eine Variable binden.
+// Durch das Retain-Flag hat Symcon nach einem Neustart sofort den letzten Stand.
+void mqttPublishStates()
+{
+    if (!mqttSocketSafe) return;
+    mqttPublish(t("stat/door"),       doorOpen                       ? "true" : "false", true);
+    mqttPublish(t("stat/door2"),      door2Open                      ? "true" : "false", true);
+    mqttPublish(t("stat/moving"),     (motorState  != MOTOR_STOPPED) ? "true" : "false", true);
+    mqttPublish(t("stat/moving2"),    (motor2State != MOTOR_STOPPED) ? "true" : "false", true);
+    mqttPublish(t("stat/light"),      lightActive                    ? "true" : "false", true);
+    mqttPublish(t("stat/stalllight"), stallLightActive               ? "true" : "false", true);
+    mqttPublish(t("stat/sensorOk"),   (hasVEML && !vemlHardError)    ? "true" : "false", true);
+    if (isfinite(lux)) mqttPublish(t("stat/lux"), String(lux, 1), true);
+}
+
+// Prüft bei jedem Loop-Durchlauf, ob sich ein Zustand geändert hat. Wenn ja,
+// wird SOFORT gesendet (statt erst beim 10-Sekunden-Takt). So kommt eine
+// Taster-/App-/Automatik-Änderung nahezu verzögerungsfrei bei Symcon an.
+static void mqttPublishIfChanged()
+{
+    if (!mqttSocketSafe) return;
+
+    bool dOpen  = doorOpen;
+    bool d2Open = door2Open;
+    bool mv     = (motorState  != MOTOR_STOPPED);
+    bool mv2    = (motor2State != MOTOR_STOPPED);
+    bool lgt    = lightActive;
+    bool stl    = stallLightActive;
+    bool sok    = (hasVEML && !vemlHardError);
+
+    bool changed =
+        (int8_t)dOpen  != lastDoorOpen    ||
+        (int8_t)d2Open != lastDoor2Open   ||
+        (int8_t)mv     != lastMoving      ||
+        (int8_t)mv2    != lastMoving2     ||
+        (int8_t)lgt    != lastLightActive ||
+        (int8_t)stl    != lastStallLight  ||
+        (int8_t)sok    != lastSensorOk;
+
+    if (!changed) return;
+
+    // Kurzer Throttle: mehrere fast gleichzeitige Änderungen in einem Publish
+    // bündeln. Bleibt "changed", wird im nächsten Loop erneut geprüft.
+    unsigned long nowMs = millis();
+    if (nowMs - lastChangePublish < MQTT_CHANGE_THROTTLE_MS) return;
+    lastChangePublish = nowMs;
+
+    lastDoorOpen    = dOpen;
+    lastDoor2Open   = d2Open;
+    lastMoving      = mv;
+    lastMoving2     = mv2;
+    lastLightActive = lgt;
+    lastStallLight  = stl;
+    lastSensorOk    = sok;
+
+    mqttPublishStatus();
+    mqttPublishStates();
+    mqttLastStatus = millis();   // 10s-Heartbeat zurücksetzen (kein Doppel-Publish)
 }
 
 void mqttPublishLog(const String &line)
@@ -170,6 +256,7 @@ bool applySettingsFromJson(const JsonDocument &doc, String &err)
 // ==================================================
 void mqttCallback(char *topic, byte *payload, unsigned int length)
 {
+    if (strncmp(topic, "symcon/shellyblu/", sizeof("symcon/shellyblu/")-1)==0) { climateReceive(topic,payload,length); return; }
     String top = String(topic);
     String pay; pay.reserve(length + 1);
     for (unsigned int i = 0; i < length; i++) pay += (char)payload[i];
@@ -228,7 +315,7 @@ void mqttCallback(char *topic, byte *payload, unsigned int length)
                 addLog("Öffnung gestartet (MQTT/Toggle)");
             }
         }
-        mqttPublishStatus(); return;
+        mqttPublishStatus(); mqttPublishStates(); return;
     }
 
     // DOOR2
@@ -278,7 +365,7 @@ void mqttCallback(char *topic, byte *payload, unsigned int length)
                 }
             }
         }
-        mqttPublishStatus(); return;
+        mqttPublishStatus(); mqttPublishStates(); return;
     }
 
     // LIGHT
@@ -291,7 +378,7 @@ void mqttCallback(char *topic, byte *payload, unsigned int length)
             if (manualLightActive) { manualLightActive = false; lightOff(); lightActive = false; addLog("Locklicht AUS (MQTT/Toggle)"); }
             else                   { manualLightActive = true;  lightOn();  lightActive = true;  addLog("Locklicht AN (MQTT/Toggle)"); }
         }
-        mqttPublishStatus(); return;
+        mqttPublishStatus(); mqttPublishStates(); return;
     }
 
     // STALLLIGHT
@@ -300,7 +387,7 @@ void mqttCallback(char *topic, byte *payload, unsigned int length)
         if (cmd == "ON") stallLightOn();
         else if (cmd == "OFF") stallLightOff();
         else if (cmd == "TOGGLE") { if (stallLightActive) stallLightOff(); else stallLightOn(); }
-        mqttPublishStatus(); return;
+        mqttPublishStatus(); mqttPublishStates(); return;
     }
 
     // SETTINGS
@@ -317,7 +404,7 @@ void mqttCallback(char *topic, byte *payload, unsigned int length)
     // GET
     if (top == t("cmnd/get"))
     {
-        if (cmd == "STATUS")    mqttPublishStatus();
+        if (cmd == "STATUS")    { mqttPublishStatus(); mqttPublishStates(); }
         else if (cmd == "SETTINGS") mqttPublishSettings(true);
         else if (cmd == "LOG")
         {
@@ -345,7 +432,19 @@ void mqttCallback(char *topic, byte *payload, unsigned int length)
 // ==================================================
 // SETUP + LOOP
 // ==================================================
-void mqttSubscribeAll() { mqttClient.subscribe(t("cmnd/#").c_str()); }
+static String climateSubscribed;
+static bool climateWildcard = false;
+static void mqttSyncClimate(){
+    if(!mqttSocketSafe)return;
+    String wanted=climateSource==1?climateTopic():String();
+    if(climateSubscribed!=wanted){
+        if(!climateSubscribed.isEmpty()){if(!mqttClient.unsubscribe(climateSubscribed.c_str()))return;climateSubscribed="";}
+        if(!wanted.isEmpty()&&mqttClient.subscribe(wanted.c_str()))climateSubscribed=wanted;
+    }
+    bool scan=climateScanning();
+    if(scan!=climateWildcard){bool ok=scan?mqttClient.subscribe("symcon/shellyblu/#"):mqttClient.unsubscribe("symcon/shellyblu/#");if(ok)climateWildcard=scan;}
+}
+void mqttSubscribeAll() { mqttClient.subscribe(t("cmnd/#").c_str()); climateSubscribed="";climateWildcard=false;mqttSyncClimate(); }
 
 void mqttSetup()
 {
@@ -374,14 +473,15 @@ static void mqttEnsureConnected()
     // Wenn Socket safe ist: normaler Connected-Check erlaubt
     if (mqttSocketSafe && mqttClient.connected()) {
         if (!mqttWasConnected) {
-            // Nur loggen wenn der Disconnect länger als 5 min war (echter Ausfall),
-            // sonst kurze Broker-Glitches nicht ins Log spammen
-            if (mqttDisconnectAt > 0 && (millis() - mqttDisconnectAt) > 300000UL) {
+            // Nur loggen wenn der Aussetzer lang genug war (kurze sind folgenlos
+            // und würden das Log zumüllen).
+            if (mqttDisconnectAt > 0 && (millis() - mqttDisconnectAt) >= MQTT_LOG_MIN_DOWN_MS) {
                 unsigned long downSec = (millis() - mqttDisconnectAt) / 1000;
-                addLog("MQTT verbunden (war " + String(downSec) + "s offline)");
+                addLog("MQTT war " + String(downSec) + "s weg");
             }
             mqttWasConnected = true;
             mqttDisconnectAt = 0;
+            mqttDisconnectLogged = false;
             mqttRetryInterval = 30000UL;
         }
         return;
@@ -393,12 +493,9 @@ static void mqttEnsureConnected()
         mqttDisconnectAt = millis();
     }
 
-    // Wenn schon länger als 5 min offline und noch nicht geloggt → echter Ausfall
-    if (!mqttDisconnectLogged && mqttDisconnectAt > 0 &&
-        (millis() - mqttDisconnectAt) > 300000UL) {
-        addLog("MQTT Verbindung verloren");
-        mqttDisconnectLogged = true;
-    }
+    // Hinweis: Der Verlust wird NICHT mehr sofort geloggt. Erst beim
+    // Wiederverbinden wird rückwirkend entschieden, ob der Aussetzer lang
+    // genug war (>= MQTT_LOG_MIN_DOWN_MS) um eine Zeile wert zu sein.
     if (mqttSocketSafe && mqttClient.connected()) mqttDisconnectLogged = false;
 
     // WiFi-Signal zu schwach? Nicht versuchen
@@ -432,11 +529,18 @@ static void mqttEnsureConnected()
         mqttSocketSafe   = true;   // Socket ist jetzt gültig → PubSubClient-Zugriff erlaubt
         mqttWasConnected = true;
         mqttRetryInterval = 30000UL;
-        addLog("MQTT verbunden");
+        // Nur loggen wenn der Aussetzer lang genug war (kurze sind folgenlos).
+        if (mqttDisconnectAt > 0 && (millis() - mqttDisconnectAt) >= MQTT_LOG_MIN_DOWN_MS) {
+            unsigned long downSec = (millis() - mqttDisconnectAt) / 1000;
+            addLog("MQTT war " + String(downSec) + "s weg");
+        }
+        mqttDisconnectAt     = 0;
+        mqttDisconnectLogged = false;
         mqttPublishAvailability("online");
         mqttSubscribeAll();
         mqttPublishSettings(true);
         mqttPublishStatus();
+        mqttPublishStates();   // retained Zustands-Topics direkt nach Connect frisch setzen
     }
     else
     {
@@ -466,7 +570,9 @@ void mqttLoop()
         }
         if (mqttWasConnected) {
             mqttWasConnected = false;
-            addLog("MQTT Verbindung verloren");
+            // Nur Zeitstempel merken – ob es ein Log wert ist, entscheidet sich
+            // rückwirkend beim Wiederverbinden (>= MQTT_LOG_MIN_DOWN_MS).
+            if (mqttDisconnectAt == 0) mqttDisconnectAt = millis();
         }
         return;
     }
@@ -479,11 +585,17 @@ void mqttLoop()
 
     mqttEnsureConnected();
     if (!mqttSocketSafe || !mqttClient.connected()) return;
+    mqttSyncClimate();
     mqttClient.loop();
+
+    // Sofort senden, sobald sich ein Zustand geändert hat (Taster/App/Automatik).
+    mqttPublishIfChanged();
+
     unsigned long nowMs = millis();
     if (nowMs - mqttLastStatus >= MQTT_STATUS_INTERVAL_MS)
     {
         mqttLastStatus = nowMs;
         mqttPublishStatus();
+        mqttPublishStates();   // 10s-Heartbeat: hält retained Topics + Lux/Position frisch
     }
 }

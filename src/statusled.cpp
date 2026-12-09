@@ -72,8 +72,11 @@ void statusLedUpdate()
         return;
     }
 
-    // --- Priorität 3: Sensor- oder RTC-Fehler (orange blinken) ---
-    if (errorSensor || !rtcOk) {
+    // --- Priorität 3: Sensor-Fehler (orange blinken) ---
+    // Hinweis: RTC absichtlich NICHT mehr hier – ein fehlender/nicht
+    // initialisierter DS3231 soll die LED nicht mehr auf Fehler setzen
+    // (Zeit kommt zur Not per NTP). Nur echter VEML-Sensorfehler zählt.
+    if (errorSensor) {
         if (now - lastToggle >= BLINK_SLOW_MS) {
             lastToggle = now;
             ledOn = !ledOn;

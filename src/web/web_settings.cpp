@@ -17,7 +17,7 @@ void handleSettings()
 
     // Body mit Platzhaltern aufbauen (nur ~6KB statt 9KB replace)
     String body = R"rawliteral(
-<div class="header"><h3>⚙️ Einstellungen</h3></div>
+<div class="header"><h3>Zeitplan</h3></div>
 <div class="container">
   <div class="card">
     <div class="card-title">Betriebsmodus</div>
@@ -31,7 +31,7 @@ void handleSettings()
         <input type="checkbox" id="limitSwitches" %LIMIT_SWITCHES%>
         <span class="slider"></span>
       </label>
-    </div><br>
+    </div>
   </div>
 
   <div class="card" id="openCard">
@@ -59,11 +59,11 @@ void handleSettings()
         <option value="light">Helligkeit</option>
       </select>
       <div id="closeTimeField"><label>Schließzeit</label><input type="time" name="closeTime"></div>
-      <div id="closeLightField" style="display:none;"><label>Licht-Schwelle (Lux)</label><input type="number" name="closeLightThreshold"></div>
-      <div id="closeLightDelayField" style="display:none;"><label>Verzögerung nach Lux-Schwelle (Min)</label><input type="number" name="closeDelayMin" min="0" max="30" placeholder="0"><div style="font-size:11px;color:var(--muted);margin-top:2px;">Klappe bleibt nach Erreichen des Schwellwerts noch X Minuten offen</div></div>
+      <div id="closeLightField" style="display:none;"><label>Licht-Schwelle (Lux)</label><input type="number" min="1" max="1000" name="closeLightThreshold"></div>
+      <div id="closeLightDelayField" style="display:none;"><label>Verzögerung nach Lux-Schwelle (Min)</label><input type="number" name="closeDelayMin" min="0" max="45" placeholder="0"><div style="font-size:11px;color:var(--muted);margin-top:2px;">Klappe bleibt nach Erreichen des Schwellwerts noch X Minuten offen</div></div>
       <label>Licht vorher (Min)</label><input type="number" name="lampPreClose">
       <label>Licht nachher (Min)</label><input type="number" name="lampPostClose">
-      <button type="submit" class="btn-close">Speichern</button>
+      <button type="submit" class="btn-open">Speichern</button>
     </form>
   </div>
 
@@ -179,7 +179,7 @@ void handleSaveClose()
     doc["closeLightThreshold"]  = server.arg("closeLightThreshold").toInt();
     doc["lampPreClose"]         = server.arg("lampPreClose").toInt();
     doc["lampPostClose"]        = server.arg("lampPostClose").toInt();
-    closeDelayMin = constrain(server.arg("closeDelayMin").toInt(), 0, 30);
+    closeDelayMin = constrain(server.arg("closeDelayMin").toInt(), 0, 45);
     saveCloseDelay();
 
     if (applySettingsFromJson(doc, err))
@@ -199,7 +199,7 @@ void handleDoor2Settings()
     sendHTMLChunk(renderThemeHead("Klappe 2 Einstellungen"));
 
     String body = R"rawliteral(
-<div class="header"><h3>⚙️ Klappe 2 Einstellungen</h3></div>
+<div class="header"><a class="page-back" href="/advanced">← Einrichten</a><h3>Zweite Türe</h3></div>
 <div class="container">
   <div class="card">
     <div class="card-title">Betriebsmodus Klappe 2</div>
@@ -213,7 +213,7 @@ void handleDoor2Settings()
         <input type="checkbox" id="limitSwitches2" %LIMIT_SWITCHES2%>
         <span class="slider"></span>
       </label>
-    </div><br>
+    </div>
   </div>
 
   <div class="card" id="openCard2">
@@ -239,14 +239,14 @@ void handleDoor2Settings()
         <option value="light">Helligkeit</option>
       </select>
       <div id="closeTimeField2"><label>Schließzeit</label><input type="time" name="closeTime"></div>
-      <div id="closeLightField2" style="display:none;"><label>Licht-Schwelle (Lux)</label><input type="number" name="closeLightThreshold"></div>
-      <div id="closeLightDelayField2" style="display:none;"><label>Verzögerung nach Lux-Schwelle (Min)</label><input type="number" name="closeDelayMin" min="0" max="30" placeholder="0"><div style="font-size:11px;color:var(--muted);margin-top:2px;">Klappe bleibt nach Erreichen des Schwellwerts noch X Minuten offen</div></div>
-      <button type="submit" class="btn-close">Speichern</button>
+      <div id="closeLightField2" style="display:none;"><label>Licht-Schwelle (Lux)</label><input type="number" min="1" max="1000" name="closeLightThreshold"></div>
+      <div id="closeLightDelayField2" style="display:none;"><label>Verzögerung nach Lux-Schwelle (Min)</label><input type="number" name="closeDelayMin" min="0" max="45" placeholder="0"><div style="font-size:11px;color:var(--muted);margin-top:2px;">Klappe bleibt nach Erreichen des Schwellwerts noch X Minuten offen</div></div>
+      <button type="submit" class="btn-open">Speichern</button>
     </form>
   </div>
 
   <div class="card">
-    <div class="card-title">🎯 Kalibrierung Klappe 2</div>
+    <div class="card-title">Kalibrierung Klappe 2</div>
     <p style="font-size:13px;color:var(--muted);margin:0 0 12px;">Messe die Laufzeit des Motors in jede Richtung. Klicke Start – der Motor fährt los. Klicke Stopp wenn die Endlage erreicht ist.</p>
     <div style="display:flex;gap:10px;margin-bottom:14px;">
       <div style="flex:1;background:var(--bg);padding:14px;border-radius:12px;text-align:center;">
@@ -281,16 +281,16 @@ void handleDoor2Settings()
     <div style="display:flex;gap:8px;align-items:flex-end;">
       <div style="flex:1;"><label style="font-size:12px;">Öffnen (ms)</label><input type="number" id="manOpen" value="%D2_OPEN_POS%" min="500" max="60000"></div>
       <div style="flex:1;"><label style="font-size:12px;">Schließen (ms)</label><input type="number" id="manClose" value="%D2_CLOSE_POS%" min="500" max="60000"></div>
-      <button onclick="manSave()" style="width:80px;height:38px;background:var(--green);color:white;font-size:13px;">💾</button>
+      <button onclick="manSave()" style="width:auto;flex:none;min-width:78px;height:42px;background:var(--brand);color:white;font-size:13px;padding:8px;">Speichern</button>
     </div>
   </div>
 
   <div class="card">
-    <div class="card-title">⚡ Blockade-Schwelle Klappe 2</div>
+    <div class="card-title">Blockade-Schwelle Klappe 2</div>
     <p style="font-size:13px;color:var(--muted);margin:0 0 10px;">Eigene Schwelle für den Motor der zweiten Klappe. Die Erkennung (aktiv/inaktiv) gilt global für beide Klappen.</p>
     <div style="display:flex;gap:8px;align-items:flex-end;">
       <div style="flex:1;"><label style="font-size:12px;">Schwelle (A)</label><input type="number" id="d2Threshold" value="%D2_BLOCKADE%" min="0.5" max="10" step="0.1"></div>
-      <button onclick="saveD2Blockade()" style="width:120px;height:38px;background:var(--green);color:white;font-size:13px;">💾 Speichern</button>
+      <button onclick="saveD2Blockade()" style="width:120px;height:38px;background:var(--green);color:white;font-size:13px;">Speichern</button>
     </div>
     <div style="font-size:12px;color:var(--muted);margin-top:6px;">Klappe 1 Schwelle: %D1_BLOCKADE% A</div>
   </div>
@@ -441,11 +441,17 @@ void handleSaveDoor2Close()
     String ct = server.arg("closeTime");
     int    cl = server.arg("closeLightThreshold").toInt();
 
+    // Untergrenze 1: Bei Schwelle 0 würde "lux <= 0" nie erfüllt (der VEML misst
+    // nachts nie exakt 0.0, sondern Reststreulicht wie 0.3/1.1 lx) → Klappe 2
+    // schließt nie per Lichtautomatik. Darum minimal 1 erzwingen.
+    if (cl < 1)    cl = 1;
+    if (cl > 1000) cl = 1000;   // sinnvolle Obergrenze
+
     strncpy(door2Settings.closeMode, cm.c_str(), 5); door2Settings.closeMode[5] = '\0';
     strncpy(door2Settings.closeTime, ct.c_str(), 5); door2Settings.closeTime[5] = '\0';
     door2Settings.closeLightThreshold = cl;
 
-    door2CloseDelayMin = constrain(server.arg("closeDelayMin").toInt(), 0, 30);
+    door2CloseDelayMin = constrain(server.arg("closeDelayMin").toInt(), 0, 45);
     saveDoor2CloseDelay();
 
     saveDoor2Settings();
