@@ -1,6 +1,6 @@
 # 📡 ESP-NOW
 
-🇩🇪 Deutsch · Firmware `3.0.16`
+🇩🇪 Deutsch · Firmware `5.1.3`
 
 Die Hühnerklappe unterstützt zwei ESP-NOW-Teilprojekte:
 

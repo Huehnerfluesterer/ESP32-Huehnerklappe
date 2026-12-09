@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#626e43">
+<meta name="description" content="Interaktive CoopTronic-Demo: die echte Weboberfläche der Hühnerklappe mit simulierten Messwerten. Kein ESP32 nötig.">
+<title>CoopTronic __FW__ – Interaktive Demo der Hühnerklappe</title>
+<link rel="icon" href="__ICON__">
+<style>
+:root{--bg:#eee9df;--card:#fffdf8;--text:#383b2d;--muted:#716e60;--green:#536238;--brand:#626e43;--border:#dcd4c4;--soft:#e9ebda;--surface:#f4f0e6;--orange:#a35d28;--red:#a83b38}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+a{color:var(--green)}
+button,input,select{font:inherit}
+.top{max-width:1240px;margin:auto;padding:18px 22px 6px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.top img{width:46px;height:46px;border-radius:10px}
+.top .name{font-size:22px;font-weight:760;letter-spacing:-.5px;line-height:1.1}
+.top .sub{font-size:13px;color:var(--muted)}
+.top nav{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap;font-size:14px}
+.intro{max-width:1240px;margin:auto;padding:4px 22px 0}
+.intro h1{font-size:clamp(22px,3vw,30px);letter-spacing:-.6px;margin:8px 0 4px;line-height:1.2}
+.intro p{margin:0;color:var(--muted);max-width:820px}
+.bench{max-width:1240px;margin:auto;padding:20px 22px 40px;display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:28px;align-items:start}
+.phone-col{position:sticky;top:12px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.phone{width:100%;max-width:420px;background:#24261f;border-radius:44px;padding:14px;box-shadow:0 18px 50px #3a35261f,0 0 0 2px #45473c inset}
+.screen{position:relative;border-radius:32px;overflow:hidden;background:#eee9df;height:min(820px,calc(100vh - 120px));min-height:560px;display:flex;flex-direction:column}
+.urlbar{display:flex;align-items:center;gap:8px;padding:9px 12px;background:#f8f5ee;border-bottom:1px solid var(--border);font-size:12.5px;color:var(--muted)}
+.urlbar button{border:0;background:none;padding:2px 6px;color:var(--text);font-size:17px;line-height:1;cursor:pointer;border-radius:6px}
+.urlbar button:disabled{opacity:.3;cursor:default}
+.urlbar .url{flex:1;min-width:0;background:#ece7db;border-radius:8px;padding:5px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.urlbar .lock{font-size:11px}
+iframe{flex:1;width:100%;border:0;background:var(--bg)}
+.offline-flag{position:absolute;left:50%;top:48px;transform:translateX(-50%);background:var(--red);color:#fff;font-size:12px;font-weight:650;border-radius:20px;padding:4px 12px;display:none}
+.note{font-size:12px;color:var(--muted);text-align:center;max-width:420px}
+.side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px}
+.panel h2{font-size:16px;margin:0 0 4px;letter-spacing:-.2px}
+.panel>p{margin:0 0 12px;color:var(--muted);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:20px;padding:7px 13px;cursor:pointer;font-size:13.5px;font-weight:600}
+.chip:hover{border-color:var(--brand)}
+.chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px}
+.row{display:flex;flex-direction:column;gap:4px;min-width:0}
+.row label{font-size:13px;font-weight:600;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+.row label b{color:var(--text);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--brand)}
+select{width:100%;padding:7px 9px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text)}
+.check{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}.row label.check{justify-content:flex-start;color:var(--text);font-weight:600}
+.check input{width:18px;height:18px;accent-color:var(--brand)}
+.clock{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.clock .t{font-size:34px;font-weight:760;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.clock .d{color:var(--muted);font-size:13px}
+.hw{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.hwbtn{border:1px solid var(--border);background:var(--surface);border-radius:9px;padding:10px 6px;cursor:pointer;font-weight:650;font-size:13px;color:var(--text)}
+.hwbtn small{display:block;font-weight:500;color:var(--muted);font-size:11px}
+.hwbtn:active{transform:scale(.97)}
+.state{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.state div{background:var(--surface);border-radius:8px;padding:8px 10px;min-width:0}
+.state span{display:block;font-size:11px;color:var(--muted)}
+.state strong{font-size:14px;overflow-wrap:anywhere}
+.disclaimer{font-size:12.5px;color:var(--muted);border-left:3px solid var(--brand);padding:2px 0 2px 10px}
+footer{max-width:1240px;margin:auto;padding:0 22px 40px;color:var(--muted);font-size:13px}
+@media(max-width:900px){.bench{grid-template-columns:1fr}.phone-col{position:static}.screen{height:720px}.state{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:480px){.grid2{grid-template-columns:1fr}.phone{border-radius:30px;padding:8px}.screen{border-radius:24px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <img src="__ICON__" alt="">
+  <div><div class="name">CoopTronic</div><div class="sub">Automatische Hühnerklappe · Firmware __FW__</div></div>
+  <nav><a href="index.html">Projektseite</a><a href="https://github.com/Huehnerfluesterer/ESP32-Huehnerklappe/blob/main/docs/ANLEITUNG.md">Anleitung</a><a href="https://github.com/Huehnerfluesterer/ESP32-Huehnerklappe">GitHub</a></nav>
+</header>
+<section class="intro">
+  <h1>Die Weboberfläche der Klappe ausprobieren – ganz ohne Hardware</h1>
+  <p>Die Smartphone-Ansicht zeigt die <strong>echte Weboberfläche</strong> aus der Firmware __FW__. Im Bedienfeld daneben (auf dem Handy darunter) stellst du Uhrzeit, Helligkeit und Stallklima ein, drückst die Taster am Gehäuse oder spielst ein Szenario durch. Die Automatik reagiert darauf wie die Klappe im Stall.</p>
+</section>
+
+<main class="bench">
+  <div class="phone-col">
+    <div class="phone">
+      <div class="screen">
+        <div class="urlbar">
+          <button id="backBtn" type="button" aria-label="Zurück" disabled>‹</button>
+          <span class="url"><span class="lock">🔓</span> <span id="urlText">192.168.178.42/</span></span>
+          <button id="reloadBtn" type="button" aria-label="Neu laden">↻</button>
+        </div>
+        <iframe id="app" title="CoopTronic-Weboberfläche (Demo)"></iframe>
+        <div class="offline-flag" id="offlineFlag">Klappe nicht erreichbar</div>
+      </div>
+    </div>
+    <p class="note">Smartphone-Ansicht der Weboberfläche. Alle Seiten sind anklickbar, auch Einstellungen, Protokoll und Diagnose.</p>
+  </div>
+
+  <div class="side">
+    <section class="panel">
+      <h2>Szenarien</h2>
+      <p>Setzt Uhrzeit, Licht und Zustand passend. Mit Zeitraffer siehst du die Automatik in wenigen Sekunden arbeiten.</p>
+      <div class="chips" id="scenarios"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Uhrzeit</h2>
+      <div class="clock"><span class="t" id="clockT">--:--</span><span class="d" id="clockD"></span></div>
+      <div class="grid2">
+        <div class="row"><label for="timeSlider">Uhrzeit einstellen <b id="timeLbl"></b></label><input type="range" id="timeSlider" min="0" max="1439" step="1"></div>
+        <div class="row"><label for="speedSel">Tempo</label>
+          <select id="speedSel"><option value="1">Echtzeit</option><option value="60">Zeitraffer 60× (1 s = 1 min)</option><option value="300">Zeitraffer 300× (1 s = 5 min)</option><option value="0">Angehalten</option></select></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Helligkeit am Lichtsensor</h2>
+      <div class="grid2">
+        <div class="row"><label for="weatherSel">Wetter (automatischer Tagesverlauf)</label>
+          <select id="weatherSel"><option value="1">Sonnig</option><option value="0.35">Bewölkt</option><option value="0.12">Gewitter / sehr trüb</option></select></div>
+        <div class="row"><label class="check"><input type="checkbox" id="luxManual"> Helligkeit selbst einstellen</label>
+          <input type="range" id="luxSlider" min="0" max="100" step="1" disabled aria-label="Helligkeit"><span class="d" id="luxLbl" style="font-size:13px;color:var(--muted)"></span></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Stallklima</h2>
+      <div class="grid2">
+        <div class="row"><label for="tempSlider">Temperatur <b id="tempLbl"></b></label><input type="range" id="tempSlider" min="-15" max="38" step="0.5"></div>
+        <div class="row"><label for="humSlider">Luftfeuchte <b id="humLbl"></b></label><input type="range" id="humSlider" min="20" max="100" step="1"></div>
+        <div class="row"><label for="batSlider">Batterie Shelly <b id="batLbl"></b></label><input type="range" id="batSlider" min="0" max="100" step="1"></div>
+        <div class="row"><label for="climSel">Klimasensor</label>
+          <select id="climSel"><option value="1">Shelly BLU H&amp;T über MQTT</option><option value="0">BME280 (lokal / ESP-NOW)</option><option value="2">Kein Klimasensor</option></select></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Taster am Gehäuse</h2>
+      <p>Wirken wie die drei echten Taster an der Steuerung, inklusive langem Druck.</p>
+      <div class="hw">
+        <button class="hwbtn" type="button" data-hw="door">Klappen-Taster<small>kurz: Öffnen / Schließen / Stopp</small></button>
+        <button class="hwbtn" type="button" data-hw="door2">Klappen-Taster lang<small>Zweite Türe</small></button>
+        <button class="hwbtn" type="button" data-hw="stall">Stalllicht-Taster<small>An / Aus</small></button>
+        <button class="hwbtn" type="button" data-hw="red">Rot-Taster kurz<small>Locklicht an / aus</small></button>
+        <button class="hwbtn" type="button" data-hw="redlong">Rot-Taster lang<small>Rotlicht an</small></button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Störungen simulieren</h2>
+      <div class="grid2">
+        <label class="check"><input type="checkbox" id="fBlock"> Nächste Fahrt blockiert</label>
+        <label class="check"><input type="checkbox" id="fLux"> Lichtsensor ausgefallen</label>
+        <label class="check"><input type="checkbox" id="fMqtt"> MQTT-Broker getrennt</label>
+        <label class="check"><input type="checkbox" id="fShelly"> Shelly sendet nicht mehr</label>
+        <label class="check"><input type="checkbox" id="fOffline"> Klappe nicht erreichbar (WLAN weg)</label>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Zustand der Simulation</h2>
+      <div class="state">
+        <div><span>Hauptklappe</span><strong id="sDoor">–</strong></div>
+        <div><span>Zweite Türe</span><strong id="sDoor2">–</strong></div>
+        <div><span>Locklicht</span><strong id="sLight">–</strong></div>
+        <div><span>Helligkeit</span><strong id="sLux">–</strong></div>
+      </div>
+      <p class="disclaimer" style="margin:12px 0 0">Alle Werte sind erfunden. Die Demo verbindet sich mit keinem Gerät, MQTT-Broker oder Telegram. Die Seiten stammen 1:1 aus der Firmware, die Automatik dahinter ist eine vereinfachte Nachbildung für den Browser.</p>
+      <p style="margin:10px 0 0"><button class="chip" type="button" id="resetAll">Demo zurücksetzen</button></p>
+    </section>
+  </div>
+</main>
+<footer>CoopTronic · Hühnerklappe mit ESP32-S3 · <a href="https://github.com/Huehnerfluesterer/ESP32-Huehnerklappe">Quellcode auf GitHub</a> · Demo erzeugt aus Firmware __FW__</footer>
+
+<script>
+const PAGES = __PAGES__;
+const ICON = "__ICON__";
+const FW = "__FW__";
+</script>
+<script>
+__SIM__
+</script>
+</body>
+</html>

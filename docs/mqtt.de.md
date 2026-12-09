@@ -42,6 +42,7 @@ Verbindungstest ist über den Button **Test** (`/mqtt-test`) möglich.
 
 ```
 <base>/tele/...    ← von der Klappe gesendet (Telemetrie)
+<base>/stat/...    ← einzelne Zustände, retained
 <base>/cmnd/...    ← an die Klappe gesendet  (Befehle)
 ```
 
@@ -65,40 +66,65 @@ Availability und der Settings.
 
 ### Status-JSON (`tele/status`)
 
-Die Klappe publiziert bei jeder Zustandsänderung sowie alle 10 s ein
-Status‑Objekt:
+Die Klappe publiziert bei jeder Zustandsänderung sofort (mehrere
+Änderungen kurz hintereinander werden gebündelt) und zusätzlich alle
+10 s ein Status‑Objekt:
 
 ```json
 {
   "time": "18:42:31",
-  "date": "14.4.2026",
-  "door": "Offen",
-  "moving": "0",
+  "date": "14.6.2026",
+  "door": true,
+  "moving": false,
   "door_pct": 100,
-  "light": "1250.4",
-  "sensor": "VEML7700 OK",
-  "lightState": "Aus",
-  "stallLight": "Aus",
-  "fw": "3.0.16",
+  "light": 1250.4,
+  "sensorOk": true,
+  "lightState": false,
+  "stallLight": false,
+  "fw": "5.1.3",
   "statOpen": 1,
   "statClose": 0,
-  "statMinOpen": 423
+  "statMinOpen": 423,
+  "door2": false,
+  "moving2": false
 }
 ```
 
 | Feld | Bedeutung |
 |---|---|
 | `time` / `date` | Systemzeit (RTC oder NTP) |
-| `door` | `Offen` oder `Geschlossen` |
-| `moving` | `"1"` wenn der Motor gerade fährt, sonst `"0"` |
+| `door` | `true` = offen, `false` = geschlossen |
+| `moving` | `true`, solange der Motor fährt |
 | `door_pct` | Türposition in Prozent (0 = zu, 100 = auf) |
-| `light` | Aktueller Lux‑Wert als String, `n/a` wenn ungültig |
-| `sensor` | Sensor‑Status (`VEML7700 OK` / `Lichtsensor Fehler`) |
-| `lightState` | Locklicht AN/AUS |
-| `stallLight` | Stalllicht AN/AUS |
+| `light` | Lux‑Wert als Zahl, `null` wenn ungültig |
+| `sensorOk` | `true`, wenn der Lichtsensor gültige Werte liefert |
+| `lightState` | Locklicht an (`true`) oder aus |
+| `stallLight` | Stalllicht an (`true`) oder aus |
 | `fw` | Firmware‑Version |
 | `statOpen` / `statClose` | Zähler für heute |
 | `statMinOpen` | Minuten, die die Klappe heute offen war |
+| `door2` / `moving2` | Zustand der zweiten Türe |
+
+> **Seit 5.1.3:** `door`, `moving`, `lightState`, `stallLight`,
+> `door2` und `moving2` sind Wahrheitswerte statt Text, `light` ist eine
+> Zahl und `sensorOk` ersetzt das frühere Textfeld `sensor`. Bestehende
+> Auswertungen, die auf `"Offen"` oder `"VEML7700 OK"` prüfen, müssen
+> angepasst werden.
+
+### Einzelne Zustände (`stat/`, retained)
+
+Zusätzlich gibt es jeden Zustand als eigenes Topic mit Retain-Flag.
+Ein MQTT-Modul (z. B. in IP-Symcon) kann diese direkt an eine Variable
+binden, ohne JSON auszuwerten.
+
+| Topic | Payload |
+|---|---|
+| `<base>/stat/door` / `stat/door2` | `true` / `false` (offen) |
+| `<base>/stat/moving` / `stat/moving2` | `true` / `false` |
+| `<base>/stat/light` | Locklicht `true` / `false` |
+| `<base>/stat/stalllight` | Stalllicht `true` / `false` |
+| `<base>/stat/sensorOk` | Lichtsensor in Ordnung |
+| `<base>/stat/lux` | Helligkeit, z. B. `1250.4` |
 
 ### Settings-JSON (`tele/settings`, retained)
 
@@ -163,6 +189,7 @@ identisch).
 | `<base>/cmnd/door` | `CLOSE` | Klappe schließen (Automatik 5 min pausiert) |
 | `<base>/cmnd/door` | `STOP` | Motor sofort stoppen |
 | `<base>/cmnd/door` | `TOGGLE` | Je nach Zustand öffnen/schließen/stoppen |
+| `<base>/cmnd/door2` | `OPEN` / `CLOSE` / `STOP` / `TOGGLE` | Zweite Türe |
 | `<base>/cmnd/light` | `ON` / `OFF` / `TOGGLE` | Locklicht schalten (manuell) |
 | `<base>/cmnd/stalllight` | `ON` / `OFF` / `TOGGLE` | Stalllicht schalten |
 | `<base>/cmnd/settings` | JSON | Betriebseinstellungen anwenden |
@@ -268,9 +295,7 @@ mqtt:
   binary_sensor:
     - name: "Hühnerklappe Tür"
       state_topic: "huehnerklappe/tele/status"
-      value_template: "{{ value_json.door }}"
-      payload_on: "Offen"
-      payload_off: "Geschlossen"
+      value_template: "{{ 'ON' if value_json.door else 'OFF' }}"
       device_class: door
       availability_topic: "huehnerklappe/tele/availability"
 

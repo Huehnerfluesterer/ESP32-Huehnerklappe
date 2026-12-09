@@ -1,6 +1,6 @@
 # 🌐 Web-Interface
 
-🇩🇪 Deutsch · Firmware `3.0.16`
+🇩🇪 Deutsch · Firmware `5.1.3`
 
 ---
 
@@ -31,7 +31,9 @@
 | `/` | Dashboard, Echtzeit-Status |
 | `/settings` | Betriebs­einstellungen (Öffnen/Schließen-Modus) |
 | `/rgb` | Lichtfarbe & Helligkeit (Live-Vorschau) |
-| `/advanced` | Erweiterte Einstellungen (Theme, Endschalter, BME-Quelle, Relay-MAC …) |
+| `/advanced` | Menü „Einrichten“ (alle weiteren Seiten, Erscheinungsbild, Neustart) |
+| `/door2-settings` | Zweite Türe: Zeitplan, Endschalter, Kalibrierung, Blockade-Schwelle |
+| `/climate` | Stallklima: Quelle (Shelly über MQTT, BME280, aus), Sensorsuche |
 | `/blockade` | Blockade-Erkennung ACS712 |
 | `/espnow` | ESP-NOW Status (BME-Sender MAC, Relais-Heartbeat) |
 | `/mqtt` | MQTT-Konfiguration + Testverbindung |
@@ -43,12 +45,19 @@
 | `/simulation` | Lux/Zeit simulieren |
 | `/fw` | OTA-Firmware-Update |
 
+Oben auf jeder Seite stehen die vier Bereiche **Übersicht** (`/`),
+**Zeitplan** (`/settings`), **Protokoll** (`/log`) und **Einrichten**
+(`/advanced`). Alle weiteren Seiten erreicht man über „Einrichten“.
+
+Bildschirmfotos aller Seiten: [ANLEITUNG.md](ANLEITUNG.md). Ausprobieren
+ohne Hardware: [Browser-Demo](https://huehnerfluesterer.github.io/ESP32-Huehnerklappe/demo.html).
+
 ---
 
 ## 🏠 Startseite `/`
 
 Das Dashboard zeigt den aktuellen Systemstatus. Ein AJAX-Poll auf
-`/status` aktualisiert alle 3 s automatisch – die Seite muss nie
+`/status` aktualisiert alle 5 s automatisch – die Seite muss nie
 neu geladen werden.
 
 **Angezeigt:**
@@ -120,6 +129,39 @@ Sammelseite für selten benötigte Einstellungen:
 - **Relais-Node MAC** (`POST /save-relay`): Ziel-MAC für den Relais-ESP
 - **Schließverzögerung** (Teil von `/save-close`)
 - **Reset** (`POST /reset`) – sauberer Neustart
+
+---
+
+## 🚪 Zweite Türe `/door2-settings`
+
+Eigener Zeitplan für die zweite Türe (ohne Locklicht).
+
+| Endpoint | Methode | Zweck |
+|---|---|---|
+| `/door2-settings` | GET | HTML-Seite |
+| `/save-door2-open` | POST | `openMode`, `openTime`, `openLightThreshold` |
+| `/save-door2-close` | POST | `closeMode`, `closeTime`, `closeLightThreshold`, `closeDelayMin` |
+| `/set-door2-limit-switches` | POST | `enabled=0/1` |
+| `/save-door2-calib` | POST | Stoppuhr-Kalibrierung: `dir=open/close`, `ms` |
+| `/save-door2-calib-manual` | POST | Laufzeiten direkt: `open`, `close` (500–60 000 ms) |
+| `/save-door2-blockade` | POST | `threshold` 0,5–10 A |
+| `/door2` | GET | Tür 2 öffnen / schließen / stoppen (Toggle) |
+| `/motor2/up`, `/motor2/down`, `/motor2/stop` | GET | Motor 2 direkt (Kalibrierung) |
+
+---
+
+## 🌡 Stallklima `/climate`
+
+| Endpoint | Methode | Zweck |
+|---|---|---|
+| `/climate` | GET | HTML-Seite |
+| `/save-climate` | POST | `source=0` BME280, `1` Shelly (MQTT), `2` aus · `mac` · `timeout` 180–900 s |
+| `/climate-scan` | POST | Suche nach Shelly-Sensoren starten (90 s) |
+| `/climate-scan` | GET | JSON: `scanning`, `mqtt`, `devices[]` mit `mac`, `temp`, `humidity` |
+
+Die Klimawerte erscheinen in `/status` als `climateSource`,
+`climateSeen`, `climateAge`, `climateFresh`, `climateTemp`,
+`climateHumidity`, `climateBattery`, `climateRssi`.
 
 ---
 
@@ -274,7 +316,7 @@ noch `server.handleClient()`. Der Task-WDT läuft währenddessen weiter.
 
 ## 📖 Komplette Route-Referenz
 
-Alle Endpoints (Firmware `3.0.16`, aus `src/main.cpp`):
+Alle Endpoints (Firmware `5.1.3`, aus `src/main.cpp`):
 
 ### Seiten (GET)
 
@@ -294,6 +336,8 @@ Alle Endpoints (Firmware `3.0.16`, aus `src/main.cpp`):
 /log                Logbuch
 /systemtest         Systemtest
 /simulation         Simulation
+/door2-settings     Zweite Türe
+/climate            Stallklima
 ```
 
 ### Status-/Poll-Endpoints (GET, meist JSON)
@@ -309,6 +353,8 @@ Alle Endpoints (Firmware `3.0.16`, aus `src/main.cpp`):
 /blockade-baseline  Null-Baseline
 /bme-mac            letzter BME-Sender MAC
 /espnow-status      Relais-Heartbeat-Alter
+/blockade-all       Strom live, Peak und Baseline in einem JSON
+/climate-scan       Shelly-Suche (Ergebnis)
 /mini               Health-Ping (gibt "OK" zurück)
 ```
 
@@ -323,6 +369,10 @@ Alle Endpoints (Firmware `3.0.16`, aus `src/main.cpp`):
 /save-relay         POST   Relais-MAC
 /save-mqtt          POST   MQTT-Settings
 /save-telegram      POST   Telegram-Settings
+/save-climate       POST   Stallklima-Quelle, MAC, Timeout
+/save-stalllight    POST   Stalllicht Auto-Aus (autooff, minutes)
+/save-door2-open    POST   Tür 2 Öffnen
+/save-door2-close   POST   Tür 2 Schließen
 
 /live-rgb           POST   Live-RGB-Vorschau (80 ms Debounce)
 /red-brightness     POST   Rotlicht-Helligkeit live
@@ -334,6 +384,7 @@ Alle Endpoints (Firmware `3.0.16`, aus `src/main.cpp`):
 /light              GET    Locklicht toggeln
 /stalllight         GET    Stalllicht toggeln
 /rgbred             GET    Rotlicht toggeln
+/door2              GET    Tür 2 toggeln
 
 /motor/up           GET    Motor AUF
 /motor/down         GET    Motor AB

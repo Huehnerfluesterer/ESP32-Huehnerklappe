@@ -9,3 +9,6 @@ Archiv/
 .gitignore
 # Lokale Sicherungen
 *.zip
+
+# Demo-Werkzeug: heruntergeladene Bibliotheken
+tools/demo/.cache/

@@ -1,6 +1,6 @@
 # ⚡ Blockadeerkennung (ACS712)
 
-🇩🇪 Deutsch · Firmware `3.0.16`
+🇩🇪 Deutsch · Firmware `5.1.3`
 
 Die Blockadeerkennung misst den **Motorstrom** über einen ACS712‑Hall‑
 Sensor und stoppt den Motor, sobald der Strom einen einstellbaren

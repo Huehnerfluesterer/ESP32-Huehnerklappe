@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>CoopTronic 5.1.3 – Kurzanleitung</title>
+<style>
+@page{size:A4;margin:11mm 12mm}
+:root{--text:#383b2d;--muted:#6d6a5c;--green:#536238;--brand:#626e43;--border:#dcd4c4;--soft:#f1efe6}
+*{box-sizing:border-box}
+body{margin:0;color:var(--text);font:8.9pt/1.32 system-ui,"Segoe UI",Arial,sans-serif}
+header{display:flex;align-items:center;gap:10px;border-bottom:2px solid var(--brand);padding-bottom:6px;margin-bottom:8px}
+header img{width:40px;height:40px}
+header h1{font-size:18pt;margin:0;letter-spacing:-.4px;line-height:1.05}
+header p{margin:0;color:var(--muted);font-size:9pt}
+header .v{margin-left:auto;text-align:right;font-size:8.5pt;color:var(--muted)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px}
+h2{font-size:10.5pt;margin:0 0 3px;color:var(--green);text-transform:uppercase;letter-spacing:.6px}
+.box{border:1px solid var(--border);border-radius:6px;padding:6px 8px;break-inside:avoid}
+p{margin:0 0 4px}
+ul,ol{margin:0;padding-left:15px}
+li{margin:0 0 2px}
+table{width:100%;border-collapse:collapse;font-size:8.5pt}
+th,td{text-align:left;vertical-align:top;padding:1.6px 4px;border-bottom:1px solid var(--border)}
+th{background:var(--soft);font-weight:650}
+tr:last-child td{border-bottom:0}
+code{font-size:8.6pt;background:var(--soft);padding:0 3px;border-radius:3px}
+.wide{grid-column:1/-1}
+.shots{display:flex;gap:8px;align-items:flex-start}
+.shots img{width:31%;border:1px solid var(--border);border-radius:5px;height:116px;object-fit:cover;object-position:top}
+.qr{display:flex;gap:12px;align-items:center}
+.qr img{width:54px;height:54px}
+.qr div{font-size:8.6pt}
+.warn{background:#fbf3e8;border-color:#e6c9a3}
+</style>
+</head>
+<body>
+<header>
+  <img src="../../assets/branding/cooptronic-icon-192.png" alt="">
+  <div><h1>CoopTronic – Kurzanleitung</h1><p>Automatische Hühnerklappe mit ESP32-S3</p></div>
+  <div class="v">Firmware 5.1.3<br>Ausführlich: docs/ANLEITUNG.pdf</div>
+</header>
+
+<div class="cols">
+  <div class="box wide">
+    <h2>Weboberfläche</h2>
+    <div class="shots">
+      <img src="../../assets/vorschau/uebersicht.png" alt="Übersicht">
+      <img src="../../assets/vorschau/zeitplan.png" alt="Zeitplan">
+      <img src="../../assets/vorschau/einrichten.png" alt="Einrichten">
+    </div>
+    <p style="margin-top:5px">Im Browser <code>http://klappe.local</code> öffnen (oder die IP aus dem Router). Oben immer: <b>Übersicht</b> (Klappe, Licht, Klima), <b>Zeitplan</b> (Automatik), <b>Protokoll</b> (alle Ereignisse), <b>Einrichten</b> (alles Weitere). Auf dem Handy über „Zum Startbildschirm“ als App ablegen.</p>
+  </div>
+
+  <div class="box">
+    <h2>Erste Inbetriebnahme</h2>
+    <ol>
+      <li><code>src/config.h</code> mit <code>WIFI_SSID</code>, <code>WIFI_PASSWORD</code> und <code>DEVICE_HOSTNAME</code> anlegen.</li>
+      <li>In VS Code mit PlatformIO <b>Upload</b>.</li>
+      <li><b>Einrichten → Kalibrierung → Einlernmodus starten.</b> In der oberen Endlage Klappen-Taster drücken, dann in der unteren.</li>
+      <li><b>Zeitplan</b>: Modus und Schwellen für Öffnen und Schließen wählen, jeden Reiter speichern.</li>
+      <li>Einmal von Hand öffnen und schließen.</li>
+    </ol>
+  </div>
+
+  <div class="box">
+    <h2>Automatik in Kürze</h2>
+    <ul>
+      <li><b>Helligkeit:</b> öffnet 04–15 Uhr ab der Öffnungsschwelle, schließt 15–24 Uhr unter der Schließschwelle nach 30 s + Verzögerung.</li>
+      <li><b>Zeit:</b> fährt zur eingestellten Uhrzeit.</li>
+      <li><b>Locklicht</b> vorher und nachher, abends spätestens 20 lx über der Schließschwelle.</li>
+      <li><b>Nacht-Sperre</b> (beide Modi Helligkeit): nach jedem Schließen zu bis zum Morgen.</li>
+      <li><b>Notschluss</b> nach 23 Uhr, <b>Zeit-Fallback</b> bei Sensorausfall.</li>
+    </ul>
+  </div>
+
+  <div class="box">
+    <h2>Tasten in der Übersicht</h2>
+    <table>
+      <tr><th>Taste</th><th>Wirkung</th></tr>
+      <tr><td>▲ Öffnen / ▼ Schließen</td><td>fährt sofort. Automatik pausiert 15 bzw. 5 min</td></tr>
+      <tr><td>■ Stopp</td><td>hält den Motor an</td></tr>
+      <tr><td>Freigeben</td><td>beendet die Automatikpause</td></tr>
+      <tr><td>Locklicht / Stalllicht</td><td>an oder aus, Restzeit steht darunter</td></tr>
+      <tr><td>RGB-Test</td><td>Rotlicht an oder aus</td></tr>
+      <tr><td>✔ / ✖ oben rechts</td><td>✖ = WLAN, MQTT oder Lichtsensor gestört → Systemtest</td></tr>
+    </table>
+  </div>
+
+  <div class="box">
+    <h2>Taster am Gehäuse</h2>
+    <table>
+      <tr><th>Taster</th><th>kurz</th><th>lang (0,7 s)</th></tr>
+      <tr><td>Klappe</td><td>Öffnen / Schließen / Stopp</td><td>zweite Türe</td></tr>
+      <tr><td>Stalllicht</td><td>an / aus</td><td>–</td></tr>
+      <tr><td>Rot</td><td>Locklicht an / aus (Rotlicht aus)</td><td>Rotlicht an</td></tr>
+    </table>
+    <p style="margin-top:4px">Nach Öffnen oder Schließen per Taster pausiert die Automatik 5 min.</p>
+  </div>
+
+  <div class="box">
+    <h2>Wenn etwas nicht stimmt</h2>
+    <table>
+      <tr><td><b>Seite nicht erreichbar</b></td><td>IP im Router suchen, ESP neu starten</td></tr>
+      <tr><td><b>„Blockade erkannt“</b></td><td>Hindernis entfernen. Ohne Hindernis: Schwelle unter Einrichten → Blockadeerkennung erhöhen</td></tr>
+      <tr><td><b>Klappe bleibt tagsüber zu</b></td><td>Nacht-Sperre nach Schließen von Hand → von Hand öffnen</td></tr>
+      <tr><td><b>Helligkeit „n/a“</b></td><td>Lichtsensor prüfen. Bis dahin gelten die Uhrzeiten</td></tr>
+      <tr><td><b>„Warte auf Shelly“</b></td><td>MQTT verbunden? MAC unter Einrichten → Stallklima</td></tr>
+    </table>
+  </div>
+
+  <div class="box">
+    <h2>Mehr</h2>
+    <ul>
+      <li><b>Telegram:</b> Nachricht bei jeder Fahrt, Alarm morgens/nachts</li>
+      <li><b>MQTT:</b> <code>&lt;base&gt;/tele/status</code>, Befehle unter <code>&lt;base&gt;/cmnd/door</code></li>
+      <li><b>Update:</b> Einrichten → Firmware → <code>firmware.bin</code></li>
+      <li><b>Simulation:</b> Uhrzeit und Helligkeit vorgeben, Automatik testen</li>
+    </ul>
+  </div>
+
+  <div class="box qr">
+    <img src="qr-demo.svg" alt="QR-Code zur Demo">
+    <div><b>Demo ohne Hardware:</b> huehnerfluesterer.github.io/ESP32-Huehnerklappe/demo.html<br><b>Quellcode und Anleitung:</b> github.com/Huehnerfluesterer/ESP32-Huehnerklappe</div>
+  </div>
+
+  <div class="box warn">
+    <b>Sicherheit:</b> <code>src/config.h</code> enthält das WLAN-Passwort und gehört nie auf GitHub. Die Weboberfläche hat keine Anmeldung: nur im Heimnetz betreiben, keine Portweiterleitung ins Internet.
+  </div>
+</div>
+</body>
+</html>

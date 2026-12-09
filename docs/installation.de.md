@@ -40,8 +40,8 @@ Alle Bauteile verkabelt gemäß [HW.de.md](HW.de.md).
 ## Schritt 1 – Repository klonen
 
 ```bash
-git clone https://github.com/Huehnerfluesterer/ESP-Huehnerklappe.git
-cd ESP-Huehnerklappe
+git clone https://github.com/Huehnerfluesterer/ESP32-Huehnerklappe.git
+cd ESP32-Huehnerklappe
 ```
 
 Oder als ZIP herunterladen (GitHub → **Code → Download ZIP**) und
@@ -51,12 +51,19 @@ entpacken.
 
 ## Schritt 2 – WLAN konfigurieren
 
-Öffne die Datei `src/config.h` und trage deine WLAN‑Zugangsdaten ein:
+Lege die Datei `src/config.h` an (sie steht in `.gitignore` und wird
+nicht hochgeladen) und trage deine WLAN‑Zugangsdaten und den Gerätenamen ein:
 
 ```cpp
-#define WIFI_SSID     "Dein_WLAN_Name"
-#define WIFI_PASSWORD "Dein_WLAN_Passwort"
+#pragma once
+#define WIFI_SSID        "Dein_WLAN_Name"
+#define WIFI_PASSWORD    "Dein_WLAN_Passwort"
+#define DEVICE_HOSTNAME  "klappe"   // → http://klappe.local
 ```
+
+Ohne `DEVICE_HOSTNAME` bricht der Build ab. Die Datei
+`include/config.h` im Repository enthält nur Platzhalter und wird von
+`src/config.h` überdeckt.
 
 ---
 
@@ -116,12 +123,12 @@ Hash of data verified.
 **Serielle Ausgabe beobachten** (empfohlen beim ersten Start):
 
 ```
-🐔 Hühnerklappe – FW 3.0.16
+🐔 Hühnerklappe – FW 5.1.3
 ✅ Task-Watchdog aktiv (Timeout 30000 ms)
 ✅ LittleFS gemountet
 ✅ WLAN verbunden – Kanal 6  IP: 192.168.x.x
 ✅ RTC per NTP synchronisiert
-🚀 Hühnerklappe gestartet – FW 3.0.16
+🚀 Hühnerklappe gestartet – FW 5.1.3
 ```
 
 > Baudrate: **115 200**
@@ -137,9 +144,8 @@ während der Upload startet – dann loslassen. Alternativ: `BOOT` halten,
 Die IP‑Adresse erscheint im seriellen Monitor nach dem WLAN‑Connect.
 Alternativ:
 
-- **Router‑Oberfläche:** unter verbundenen Geräten nach
-  `Huehnerklappe-ESP32` suchen (Hostname wird per `WiFi.setHostname`
-  gesetzt)
+- **Router‑Oberfläche:** unter verbundenen Geräten nach dem in
+  `DEVICE_HOSTNAME` eingetragenen Namen suchen
 - **mDNS:** im Browser `http://klappe.local` aufrufen (im gleichen
   Netzwerk)
 

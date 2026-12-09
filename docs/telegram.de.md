@@ -1,6 +1,6 @@
 # 💬 Telegram-Benachrichtigungen
 
-🇩🇪 Deutsch · Firmware `3.0.16`
+🇩🇪 Deutsch · Firmware `5.1.3`
 
 Die Klappe kann wichtige Ereignisse als Push-Nachricht an einen Telegram-
 Chat senden. Es werden **keine externen Services** wie IFTTT verwendet –

@@ -384,3 +384,21 @@ Das **Logbuch** liegt zusätzlich als Ringpuffer auf **LittleFS**
 `loggerUpdate()` ins Dateisystem geschrieben (deferred write).
 Download und Löschen sind über `/log/download` bzw. `/log/clear`
 möglich.
+
+---
+
+## 🗂 Partitionstabelle
+
+`partitions_16mb_ota.csv` (als `board_build.partitions`):
+
+| Partition | Typ | Größe |
+|---|---|---|
+| nvs | NVS | 20 KB |
+| otadata | OTA‑Data | 8 KB |
+| app0 | OTA_0 | ~6,5 MB |
+| app1 | OTA_1 | ~6,5 MB |
+| spiffs | LittleFS | ~1,5 MB |
+
+> **Wichtig:** PlatformIO verwendet `board_build.filesystem = littlefs`.
+> Die Partition heißt intern weiterhin `spiffs` – das ist korrekt und
+> kein Fehler.
